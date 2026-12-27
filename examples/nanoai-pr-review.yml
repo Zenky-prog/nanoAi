@@ -1,0 +1,36 @@
+# Drop into .github/workflows/nanoai-pr-review.yml in any repository
+name: nanoAi PR Review
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install nanoAi review tools
+        run: |
+          pip install -e packages/nanoai-core -e packages/nanoai-index -e packages/nanoai-coder -e packages/nanoai-review
+
+      - name: Run nanoAi diff review
+        run: |
+          nanoai review --base "origin/${{ github.base_ref }}" > review_report.md
+
+      - name: Post review comment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file review_report.md

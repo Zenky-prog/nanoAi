@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nanoai-index"
+version = "0.1.0"
+description = "Multi-language symbol indexer, compact Repo Map generator, and BM25 code search for nanoAi."
+requires-python = ">=3.12"
+license = { text = "MIT" }
+dependencies = [
+    "nanoai-core>=0.1.0",
+    "pydantic>=2.6,<3.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

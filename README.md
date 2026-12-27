@@ -1,68 +1,76 @@
-# nanoAi — Open-Source Python AI Agents & Automation Series
+# nanoAi — Open-Source Programming AI Platform
 
-A progressive 5-project open-source series in **Python** for building reliable, local-first AI agents and automation workflows on top of open-weights models (**Ollama**, **vLLM**, **Hugging Face**, or any OpenAI-compatible API).
-
-## Series Roadmap
-
-| # | Project | Status | Description |
-|---|---|---|---|
-| 1 | [`01-agent-core`](./projects/01-agent-core) | Ready | Minimal tool-calling ReAct agent loop, typed `@tool` registry, sandboxed built-in tools, JSONL trace logging, and CLI |
-| 2 | [`02-doc-research-agent`](./projects/02-doc-research-agent) | Planned | Autonomous local-docs & web research agent with citations |
-| 3 | [`03-workflow-automator`](./projects/03-workflow-automator) | Planned | Event-driven automation engine (GitHub webhooks, cron schedules, durable SQLite checkpoints, approval gates) |
-| 4 | [`04-multi-agent-studio`](./projects/04-multi-agent-studio) | Planned | Multi-agent orchestrator (Planner, Researcher, Coder, Reviewer) with Model Context Protocol (MCP) support |
-| 5 | [`05-agent-eval-kit`](./projects/05-agent-eval-kit) | Planned | Trace replay, tool-calling benchmarks, prompt-injection guardrails, and GitHub Actions CI reports |
+**nanoAi** is a modular, local-first, open-source **Software Engineering AI** suite in Python, purpose-built for open-weights coding models (**Qwen2.5-Coder**, **DeepSeek-Coder**, **CodeLlama**, **StarCoder** via Ollama, vLLM, or Hugging Face).
 
 ## Architecture
 
 ```
 nanoAi/
-├── projects/
-│   ├── 01-agent-core/          # Core agent loop, tools, traces & CLI
-│   ├── 02-doc-research-agent/  # Reuses agent-core for cited research
-│   ├── 03-workflow-automator/  # Reuses agent-core for webhooks & cron
-│   ├── 04-multi-agent-studio/  # Multi-agent orchestration + MCP
-│   └── 05-agent-eval-kit/      # Benchmarks, replay & guardrails
-├── docker-compose.yml          # Optional local Ollama runtime
-├── .env.example                # OpenAI-compatible model endpoint config
-└── .github/workflows/ci.yml    # Lint, type-check, and test CI
+├── packages/
+│   ├── nanoai-core/     # Agent runtime, coding/patch/git/shell tools, LLM clients, JSONL traces
+│   ├── nanoai-index/    # Multi-language symbol indexer (Python, TS/JS, Go, Rust, C++), Repo Map & BM25 search
+│   ├── nanoai-coder/    # Autonomous edit-test-fix coding agent & unified `nanoai` CLI
+│   ├── nanoai-review/   # Git diff parser, static+LLM code reviewer & GitHub Actions PR bot
+│   ├── nanoai-studio/   # JSON-RPC 2.0 MCP server for IDEs + FastAPI SSE API & local web dashboard
+│   └── nanoai-bench/    # Multi-language pass@k benchmark harness & LoRA SFT/DPO dataset exporter
+├── examples/            # GitHub Action workflow templates & LoRA fine-tuning recipes
+├── docker-compose.yml   # Local Ollama runtime (default: qwen2.5-coder:7b)
+└── .github/workflows/   # CI (ruff, mypy --strict, pytest)
 ```
+
+## Packages
+
+| # | Package | Focus | Highlights |
+|---|---|---|---|
+| 1 | [`nanoai-core`](./packages/nanoai-core) | Coding agent runtime | ReAct loop, typed `@tool` registry, line-numbered reader, surgical `edit_file`, regex `search_code`, sandboxed `run_command`, git tools, JSONL traces |
+| 2 | [`nanoai-index`](./packages/nanoai-index) | Codebase intelligence | Python `ast` + TS/JS, Go, Rust, C++ symbol extractors, dependency graph, compact Repo Map, BM25 code & symbol search |
+| 3 | [`nanoai-coder`](./packages/nanoai-coder) | Autonomous coding CLI & SDK | Plan → Search → Patch → Test → Self-Fix loop with git checkpoint & rollback (`nanoai ask`, `edit`, `fix`, `index`, `review`, `bench`, `mcp`, `studio`, `demo`) |
+| 4 | [`nanoai-review`](./packages/nanoai-review) | Automated code review & PR bot | Unified diff parser, heuristic security/bug scanner, LLM review orchestrator, Markdown/JSON/GitHub PR comment output |
+| 5 | [`nanoai-studio`](./packages/nanoai-studio) | IDE MCP server & Local Web UI | Standard stdio JSON-RPC 2.0 MCP server (VS Code, Cursor, Antigravity) + FastAPI server & interactive local Web Studio |
+| 6 | [`nanoai-bench`](./packages/nanoai-bench) | Benchmarks & LoRA fine-tuning | Deterministic bug-fix & edit-apply `pass@k` benchmark runner, Markdown leaderboard, JSONL SFT/DPO trace exporter for LoRA/QLoRA |
 
 ## Quick Start
 
-### 1. Start a local open-weights model (optional)
+### 1. Start a local open-weights coding model (optional)
 
 ```bash
 docker compose up -d ollama
-docker compose exec ollama ollama pull qwen2.5:7b
+docker compose exec ollama ollama pull qwen2.5-coder:7b
 ```
 
-Or point `.env` at any OpenAI-compatible server (Ollama, vLLM, llama.cpp, LiteLLM, Hugging Face Inference, etc.).
+### 2. Try nanoAi offline (no LLM server required)
 
-### 2. Install and try Project 1 (`agent-core`)
+```bash
+# Run the offline autonomous bug-fix demo
+PYTHONPATH="$(echo packages/*/src | tr ' ' ':')" python3 -m nanoai_coder demo
+
+# Build a multi-language Repo Map of this repository
+PYTHONPATH="$(echo packages/*/src | tr ' ' ':')" python3 -m nanoai_coder index .
+
+# Run the offline pass@k coding benchmark suite
+PYTHONPATH="$(echo packages/*/src | tr ' ' ':')" python3 -m nanoai_coder bench --offline
+```
+
+### 3. Install packages in editable mode
 
 ```bash
 cp .env.example .env
-cd projects/01-agent-core
-uv pip install -e ".[dev]"
-
-# Run an offline scripted demo (no LLM server required)
-agent-core demo
-
-# Run against your configured model
-agent-core run "List the files in the current workspace and summarize README.md"
+uv pip install -e packages/nanoai-core \
+               -e packages/nanoai-index \
+               -e packages/nanoai-coder \
+               -e packages/nanoai-review \
+               -e packages/nanoai-studio \
+               -e packages/nanoai-bench
 ```
 
 ## Development & Quality Checks
 
 ```bash
 ruff check .
-mypy projects/01-agent-core/src
-pytest
+ruff format --check .
+mypy packages/*/src
+pytest -v
 ```
-
-## Contributing
-
-Contributions, new tool plugins, and benchmark tasks are welcome! See [CONTRIBUTING.md](./CONTRIBUTING.md) for guidelines.
 
 ## License
 

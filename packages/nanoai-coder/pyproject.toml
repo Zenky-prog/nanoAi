@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nanoai-coder"
+version = "0.1.0"
+description = "Autonomous edit-test-fix coding agent and unified CLI for nanoAi."
+requires-python = ">=3.12"
+license = { text = "MIT" }
+dependencies = [
+    "nanoai-core>=0.1.0",
+    "nanoai-index>=0.1.0",
+    "pydantic>=2.6,<3.0",
+]
+
+[project.scripts]
+nanoai = "nanoai_coder.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

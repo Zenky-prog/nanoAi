@@ -1,0 +1,22 @@
+{
+  "name": "nanoai-qwen25-coder-7b-qlora",
+  "base_model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+  "dataset_format": "chatml_messages_jsonl",
+  "dataset_path": ".nanoai/datasets/nanoai_sft.jsonl",
+  "lora": {
+    "r": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.05,
+    "target_modules": ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+  },
+  "training": {
+    "load_in_4bit": true,
+    "learning_rate": 0.0002,
+    "num_train_epochs": 3,
+    "per_device_train_batch_size": 2,
+    "gradient_accumulation_steps": 8,
+    "max_seq_length": 8192,
+    "bf16": true
+  },
+  "export_notes": "Generate dataset_path using nanoai_bench.export_traces_to_sft_jsonl(), then train with TRL SFTTrainer or Unsloth."
+}

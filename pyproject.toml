@@ -6,13 +6,42 @@ line-length = 100
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["agent_core"]
+known-first-party = [
+    "nanoai_core",
+    "nanoai_index",
+    "nanoai_coder",
+    "nanoai_review",
+    "nanoai_studio",
+    "nanoai_bench",
+]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
 warn_unused_ignores = true
+mypy_path = [
+    "packages/nanoai-core/src",
+    "packages/nanoai-index/src",
+    "packages/nanoai-coder/src",
+    "packages/nanoai-review/src",
+    "packages/nanoai-studio/src",
+    "packages/nanoai-bench/src",
+]
 
 [tool.pytest.ini_options]
-testpaths = ["projects/01-agent-core/tests"]
-pythonpath = ["projects/01-agent-core/src"]
+testpaths = [
+    "packages/nanoai-core/tests",
+    "packages/nanoai-index/tests",
+    "packages/nanoai-coder/tests",
+    "packages/nanoai-review/tests",
+    "packages/nanoai-studio/tests",
+    "packages/nanoai-bench/tests",
+]
+pythonpath = [
+    "packages/nanoai-core/src",
+    "packages/nanoai-index/src",
+    "packages/nanoai-coder/src",
+    "packages/nanoai-review/src",
+    "packages/nanoai-studio/src",
+    "packages/nanoai-bench/src",
+]

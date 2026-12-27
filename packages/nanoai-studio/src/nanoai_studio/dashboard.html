@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>nanoAi Studio — Local Programming AI Dashboard</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card: #161b22;
+      --border: #30363d;
+      --fg: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+    }
+    header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 { margin: 0; font-size: 1.15rem; letter-spacing: 0.02em; }
+    header span { color: var(--muted); font-size: 0.85rem; }
+    main {
+      max-width: 1100px;
+      margin: 24px auto;
+      padding: 0 20px;
+      display: grid;
+      gap: 18px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .row { display: flex; gap: 10px; }
+    input {
+      flex: 1;
+      background: #0d1117;
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    button {
+      background: var(--accent);
+      color: #0d1117;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    pre {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+      max-height: 360px;
+      font-size: 0.83rem;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>nanoAi Studio</h1>
+    <span id="stats">Loading repository index...</span>
+  </header>
+  <main>
+    <section class="card">
+      <h3>Codebase Search (BM25 + Symbols)</h3>
+      <div class="row">
+        <input id="q" placeholder="Search symbols, functions, or concepts..." />
+        <button onclick="runSearch()">Search</button>
+      </div>
+      <pre id="searchOut">Enter a query to search the indexed codebase.</pre>
+    </section>
+    <section class="card">
+      <h3>Repository Map</h3>
+      <pre id="repoMap">Loading...</pre>
+    </section>
+    <section class="card">
+      <h3>Git Diff Code Review</h3>
+      <button onclick="runReview()">Refresh Review</button>
+      <pre id="reviewOut">Click "Refresh Review" to scan the workspace git diff.</pre>
+    </section>
+  </main>
+  <script>
+    async function loadIndex() {
+      const res = await fetch('/api/index');
+      const data = await res.json();
+      document.getElementById('stats').textContent =
+        `${data.stats.files_indexed} files · ${data.stats.symbols_indexed} symbols`;
+      document.getElementById('repoMap').textContent = data.repo_map;
+    }
+    async function runSearch() {
+      const q = document.getElementById('q').value.trim();
+      if (!q) return;
+      const res = await fetch('/api/search?q=' + encodeURIComponent(q));
+      const data = await res.json();
+      document.getElementById('searchOut').textContent = JSON.stringify(data.hits, null, 2);
+    }
+    async function runReview() {
+      const res = await fetch('/api/review');
+      const data = await res.json();
+      document.getElementById('reviewOut').textContent = data.markdown;
+    }
+    loadIndex();
+  </script>
+</body>
+</html>
