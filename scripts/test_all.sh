@@ -70,32 +70,40 @@ PY
 echo "=== [6/6] FastAPI Studio Route Smoke Test ==="
 python3 - <<'PY'
 from pathlib import Path
+import tempfile
 from fastapi.testclient import TestClient
 from nanoai_studio import create_app
 
-client = TestClient(create_app(Path(".")))
-for url in [
-    "/",
-    "/api/health",
-    "/api/index",
-    "/api/search?q=Agent",
-    "/api/symbols?q=Agent",
-    "/api/review",
-    "/api/traces",
-    "/api/manager/helpers",
-]:
-    resp = client.get(url)
-    assert resp.status_code == 200, f"GET {url} returned {resp.status_code}"
+with tempfile.TemporaryDirectory() as tmpdir:
+    client = TestClient(create_app(Path("."), db_path=Path(tmpdir) / "smoke.db"))
+    for url in [
+        "/",
+        "/api/health",
+        "/api/index",
+        "/api/search?q=Agent",
+        "/api/symbols?q=Agent",
+        "/api/review",
+        "/api/traces",
+        "/api/arduino/boards",
+        "/api/manager/helpers",
+        "/api/manager/history",
+    ]:
+        resp = client.get(url)
+        assert resp.status_code == 200, f"GET {url} returned {resp.status_code}"
 
-mgr = client.post(
-    "/api/manager/run",
-    json={"prompt": "Arduino DHT22 alarm", "model": "offline-engine"},
-)
-assert mgr.status_code == 200 and mgr.json().get("arduino"), "POST /api/manager/run failed"
+    mgr = client.post(
+        "/api/manager/run",
+        json={"prompt": "ESP32 DHT22 alarm", "model": "offline-engine"},
+    )
+    assert mgr.status_code == 200 and mgr.json().get("arduino"), "POST /api/manager/run failed"
+    run_id = mgr.json()["run_id"]
+    for fmt in ("wokwi", "bom", "ino"):
+        exp = client.get(f"/api/manager/history/{run_id}/export?fmt={fmt}")
+        assert exp.status_code == 200, f"Export {fmt} failed: {exp.status_code}"
 
-rpc = client.post("/api/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-assert rpc.status_code == 200 and rpc.json().get("result", {}).get("tools"), "POST /api/mcp failed"
-print("Studio OK: all HTTP, Master Manager & MCP endpoints returned 200.")
+    rpc = client.post("/api/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+    assert rpc.status_code == 200 and rpc.json().get("result", {}).get("tools"), "POST /api/mcp failed"
+print("Studio OK: all HTTP, Master Manager, Arduino DRC, History, Export & MCP endpoints returned 200.")
 PY
 
 if [[ "$WITH_OLLAMA" == "true" ]]; then

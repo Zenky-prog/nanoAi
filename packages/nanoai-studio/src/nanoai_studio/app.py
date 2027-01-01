@@ -1,14 +1,25 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from nanoai_core import LLMConfig, read_trace
 from nanoai_index import CodebaseIndex
 from nanoai_review import review_workspace
+from nanoai_studio.arduino import (
+    BOARD_CATALOG,
+    ArduinoDesign,
+    ComponentSpec,
+    WireSpec,
+    export_bom_markdown,
+    export_wokwi_diagram,
+    resolve_board,
+    validate_arduino_design,
+)
 from nanoai_studio.manager import (
     HelperSpec,
     LLMFactory,
@@ -17,24 +28,66 @@ from nanoai_studio.manager import (
     probe_llm_server,
 )
 from nanoai_studio.mcp_server import NanoAIMCPServer
+from nanoai_studio.storage import StudioStorage
 
 _DASHBOARD_PATH = Path(__file__).with_name("dashboard.html")
+
+
+def _design_from_payload(payload: dict[str, Any]) -> ArduinoDesign:
+    board = resolve_board(str(payload.get("board") or payload.get("board_id") or "Arduino Uno"))
+    components = [
+        ComponentSpec(
+            id=str(c.get("id") or ""),
+            name=str(c.get("name") or "Component"),
+            qty=int(c.get("qty") or 1),
+            spec=str(c.get("spec") or ""),
+        )
+        for c in (payload.get("components") or [])
+        if isinstance(c, dict)
+    ]
+    wires = [
+        WireSpec(
+            **{
+                "from": str(w.get("from") or ""),
+                "to": str(w.get("to") or ""),
+                "color": str(w.get("color") or "Blue"),
+            }
+        )
+        for w in (payload.get("wires") or [])
+        if isinstance(w, dict)
+    ]
+    design = ArduinoDesign(
+        title=str(payload.get("title") or "Arduino Project"),
+        board=board.name,
+        board_id=board.id,
+        preset=str(payload.get("preset") or "temp_alarm"),
+        components=components,
+        wires=wires,
+        sketch=str(payload.get("sketch") or ""),
+    )
+    design.checks = validate_arduino_design(design)
+    return design
 
 
 def create_app(
     workspace_dir: Path,
     default_llm_config: LLMConfig | None = None,
     llm_factory: LLMFactory | None = None,
+    db_path: Path | None = None,
 ) -> FastAPI:
     """Create the FastAPI local studio application bound to workspace_dir."""
     root = workspace_dir.resolve()
     mcp_server = NanoAIMCPServer(root)
+    storage = StudioStorage(db_path or (root / ".nanoai" / "studio.db"))
     manager = MasterManager(
         root,
         default_llm_config=default_llm_config,
         llm_factory=llm_factory,
     )
-    app = FastAPI(title="nanoAi Studio", version="0.3.0")
+    for saved_helper in storage.load_helpers():
+        manager.upsert_helper(saved_helper)
+
+    app = FastAPI(title="nanoAi Studio", version="0.4.0")
 
     @app.get("/", response_class=HTMLResponse)
     def home() -> str:
@@ -85,6 +138,20 @@ def create_app(
             items.append({"run_id": path.stem, "event_count": len(events), "path": str(path)})
         return {"traces": items}
 
+    @app.get("/api/arduino/boards")
+    def list_arduino_boards() -> dict[str, Any]:
+        return {"boards": [spec.model_dump() for spec in BOARD_CATALOG.values()]}
+
+    @app.post("/api/arduino/validate")
+    def validate_arduino(payload: dict[str, Any]) -> dict[str, Any]:
+        design = _design_from_payload(payload)
+        return {
+            "board": design.board,
+            "board_id": design.board_id,
+            "has_errors": any(c.status == "error" for c in design.checks),
+            "checks": [c.model_dump() for c in design.checks],
+        }
+
     @app.get("/api/manager/models")
     def list_models(base_url: str | None = None) -> dict[str, Any]:
         target_url = base_url or manager.default_llm.base_url
@@ -98,6 +165,7 @@ def create_app(
     @app.post("/api/manager/helpers")
     def save_helper(helper: HelperSpec) -> dict[str, Any]:
         saved = manager.upsert_helper(helper)
+        storage.save_helper(saved)
         return {
             "helper": saved.model_dump(),
             "helpers": [h.model_dump() for h in manager.list_helpers()],
@@ -105,7 +173,64 @@ def create_app(
 
     @app.post("/api/manager/run")
     def manager_run(req: ManagerRequest) -> dict[str, Any]:
-        return manager.run(req)
+        result = manager.run(req)
+        run_id = storage.save_run(req.prompt, result)
+        result["run_id"] = run_id
+        return result
+
+    @app.get("/api/manager/history")
+    def list_history(limit: int = 25) -> dict[str, Any]:
+        return {"runs": storage.list_runs(limit=limit)}
+
+    @app.get("/api/manager/history/{run_id}")
+    def get_history_run(run_id: int) -> dict[str, Any]:
+        record = storage.get_run(run_id)
+        if record is None:
+            raise HTTPException(status_code=404, detail=f"Run {run_id} not found")
+        return record
+
+    @app.delete("/api/manager/history/{run_id}")
+    def delete_history_run(run_id: int) -> dict[str, Any]:
+        deleted = storage.delete_run(run_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail=f"Run {run_id} not found")
+        return {"deleted": True, "run_id": run_id}
+
+    @app.get("/api/manager/history/{run_id}/export")
+    def export_history_run(run_id: int, fmt: str = "wokwi") -> PlainTextResponse:
+        record = storage.get_run(run_id)
+        if record is None:
+            raise HTTPException(status_code=404, detail=f"Run {run_id} not found")
+        arduino_raw = record.get("arduino")
+        if not isinstance(arduino_raw, dict):
+            raise HTTPException(
+                status_code=400, detail="Saved run does not contain an Arduino design"
+            )
+        design = _design_from_payload(arduino_raw)
+
+        if fmt == "wokwi":
+            content = json.dumps(export_wokwi_diagram(design), indent=2)
+            return PlainTextResponse(
+                content,
+                media_type="application/json",
+                headers={"Content-Disposition": f'attachment; filename="diagram_{run_id}.json"'},
+            )
+        if fmt == "bom":
+            content = export_bom_markdown(design)
+            return PlainTextResponse(
+                content,
+                media_type="text/markdown",
+                headers={"Content-Disposition": f'attachment; filename="project_{run_id}_bom.md"'},
+            )
+        if fmt == "ino":
+            return PlainTextResponse(
+                design.sketch,
+                media_type="text/plain",
+                headers={"Content-Disposition": f'attachment; filename="sketch_{run_id}.ino"'},
+            )
+        raise HTTPException(
+            status_code=400, detail="Unsupported export format; use wokwi, bom, or ino"
+        )
 
     @app.post("/api/mcp")
     def mcp_rpc(payload: dict[str, Any]) -> dict[str, Any]:

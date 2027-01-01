@@ -19,6 +19,7 @@ htmlcov/
 .env.local
 
 # Local agent traces & runtime artifacts
+.nanoai/
 .agent_traces/
 *.jsonl
 

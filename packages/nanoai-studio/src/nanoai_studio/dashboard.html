@@ -265,11 +265,28 @@
           <p id="workspaceLabel">Your friendly local AI workspace</p>
         </div>
       </div>
-      <button class="status-btn" onclick="toggleSettings()">
-        <span id="aiDot" class="dot"></span>
-        <span id="aiStatus">Checking local AI...</span>
-      </button>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button class="status-btn" onclick="toggleHistory()">
+          <span id="historyCount">History (0)</span>
+        </button>
+        <button class="status-btn" onclick="toggleSettings()">
+          <span id="aiDot" class="dot"></span>
+          <span id="aiStatus">Checking local AI...</span>
+        </button>
+      </div>
     </header>
+
+    <!-- Collapsible Saved History Panel -->
+    <section id="historyPanel" class="card hidden" style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div>
+          <strong style="font-size:0.95rem">Saved Projects &amp; History</strong>
+          <div style="font-size:0.8rem;color:var(--muted)">Automatically saved locally in SQLite (.nanoai/studio.db). Click any project to reopen it.</div>
+        </div>
+        <button class="btn-soft" onclick="toggleHistory()">Close</button>
+      </div>
+      <div id="historyList" class="grid-2"></div>
+    </section>
 
     <!-- Collapsible Friendly Helpers & Local AI Settings -->
     <section id="settingsPanel" class="card hidden" style="display:flex;flex-direction:column;gap:14px">
@@ -297,20 +314,21 @@
     <!-- Hero Ask Card -->
     <section class="card hero">
       <h2>What would you like to build today?</h2>
-      <p>Describe your idea in plain words — the Master Manager automatically picks the right helper.</p>
+      <p>Describe your idea in plain words — the Master Manager picks the right helper, checks electrical safety (Uno, Nano, ESP32), and saves your work locally.</p>
       <div class="pills" role="tablist" aria-label="Choose helper">
         <button id="pill-auto" class="pill active" onclick="pickHelper('auto')">Smart Auto</button>
         <button id="pill-arduino" class="pill" onclick="pickHelper('arduino')">Arduino &amp; Circuits</button>
         <button id="pill-coding" class="pill" onclick="pickHelper('coding')">Code &amp; Review</button>
       </div>
       <form class="ask-row" onsubmit="runRequest(event)">
-        <input id="askInput" type="text" placeholder="Example: Make an Arduino temperature alarm with a red LED..." />
+        <input id="askInput" type="text" placeholder="Example: Make an ESP32 temperature alarm with a red LED..." />
         <button id="sendBtn" class="btn" type="submit">Build It</button>
       </form>
       <div class="ideas">
         <span>Try an idea:</span>
-        <button class="idea" onclick="runIdea('Make an Arduino Uno temperature alarm with DHT22 sensor and red LED')">Temperature Alarm</button>
-        <button class="idea" onclick="runIdea('Build an Arduino ultrasonic distance gate with HC-SR04 and servo')">Auto Distance Gate</button>
+        <button class="idea" onclick="runIdea('Make an Arduino Uno temperature alarm with DHT22 sensor and red LED')">Uno Temp Alarm</button>
+        <button class="idea" onclick="runIdea('Make an ESP32 3.3V temperature alarm with DHT22 sensor and red LED')">ESP32 Temp Alarm</button>
+        <button class="idea" onclick="runIdea('Build an Arduino Nano ultrasonic distance gate with HC-SR04 and servo')">Nano Auto Gate</button>
         <button class="idea" onclick="runIdea('Search my repo for Agent and check git diff safety')">Check My Code</button>
         <button class="idea" onclick="runIdea('Design an Arduino DHT22 alarm and search Python code in repo')">Arduino + Code Together</button>
       </div>
@@ -333,9 +351,11 @@
           <button id="vtab-steps" class="tab" onclick="setView('steps')">Checklist &amp; Safety</button>
           <button id="vtab-code" class="tab" onclick="setView('code')">Ready Code</button>
         </div>
-        <div style="display:flex;gap:8px">
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button id="copyBtn" class="btn-soft hidden" onclick="copyCode()">Copy Code</button>
-          <button id="dlBtn" class="btn-soft hidden" onclick="downloadIno()" style="background:var(--primary);color:var(--primary-fg);border-color:var(--primary)">Download .ino</button>
+          <button id="wokwiBtn" class="btn-soft hidden" onclick="exportCurrent('wokwi')">Wokwi JSON</button>
+          <button id="bomBtn" class="btn-soft hidden" onclick="exportCurrent('bom')">BOM Guide</button>
+          <button id="dlBtn" class="btn-soft hidden" onclick="exportCurrent('ino')" style="background:var(--primary);color:var(--primary-fg);border-color:var(--primary)">Download .ino</button>
         </div>
       </div>
       <div id="resultBody" class="result-body"></div>
@@ -355,6 +375,7 @@
         { id: 'arduino', name: 'Arduino Nano-AI', field: 'Hardware & Circuits', model: 'deepseek-r1:8b' },
         { id: 'coding', name: 'Coding Nano-AI', field: 'Software Engineering', model: 'qwen2.5-coder:7b' }
       ],
+      history: [],
       checked: {},
       result: null
     };
@@ -364,8 +385,15 @@
     }
 
     function toggleSettings() {
+      document.getElementById('historyPanel').classList.add('hidden');
       document.getElementById('settingsPanel').classList.toggle('hidden');
       renderHelpers();
+    }
+
+    function toggleHistory() {
+      document.getElementById('settingsPanel').classList.add('hidden');
+      document.getElementById('historyPanel').classList.toggle('hidden');
+      loadHistory();
     }
 
     function pickHelper(mode) {
@@ -386,6 +414,52 @@
     function runIdea(text) {
       document.getElementById('askInput').value = text;
       runRequest(new Event('submit'));
+    }
+
+    async function loadHistory() {
+      try {
+        const res = await fetch('/api/manager/history?limit=20');
+        const data = await res.json();
+        state.history = Array.isArray(data.runs) ? data.runs : [];
+      } catch {
+        state.history = [];
+      }
+      document.getElementById('historyCount').textContent = `History (${state.history.length})`;
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('historyList');
+      if (!state.history.length) {
+        list.innerHTML = `<div class="mini" style="color:var(--muted)">No saved projects yet. Run any prompt to save it automatically.</div>`;
+        return;
+      }
+      list.innerHTML = state.history.map(item => `
+        <div class="mini" style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+          <div style="cursor:pointer;flex:1" onclick="openHistoryRun(${item.id})">
+            <strong>${esc(item.title)}</strong>
+            <div style="font-size:0.76rem;color:var(--muted)">${esc(item.routed_to.join(' + '))} · ${esc(item.created_at.replace('T', ' ').slice(0, 16))}</div>
+          </div>
+          <button class="btn-soft" style="padding:3px 8px" onclick="deleteHistoryRun(${item.id})" title="Delete">×</button>
+        </div>
+      `).join('');
+    }
+
+    async function openHistoryRun(runId) {
+      try {
+        const res = await fetch('/api/manager/history/' + runId);
+        if (!res.ok) return;
+        const data = await res.json();
+        applyRunResult(data);
+        document.getElementById('historyPanel').classList.add('hidden');
+      } catch {}
+    }
+
+    async function deleteHistoryRun(runId) {
+      try {
+        await fetch('/api/manager/history/' + runId, { method: 'DELETE' });
+        await loadHistory();
+      } catch {}
     }
 
     async function probeModels(url) {
@@ -475,6 +549,22 @@
       renderHelpers();
     }
 
+    function applyRunResult(data) {
+      state.result = data;
+      state.checked = {};
+      const bar = document.getElementById('journeyBar');
+      bar.classList.remove('hidden');
+      document.getElementById('journeyWho').textContent =
+        'Master Manager → ' + (data.routed_to || []).map(x => x === 'arduino' ? 'Arduino Helper' : x === 'coding' ? 'Code Helper' : x).join(' + ');
+      document.getElementById('journeyText').textContent = (data.summary || '').replace(/\*\*/g, '');
+      const savedTag = data.run_id ? ` · Saved #${data.run_id}` : '';
+      document.getElementById('journeyEngine').textContent =
+        (data.engine === 'live_llm'
+          ? `Live Local AI · ${data.model} (${data.latency_ms}ms)`
+          : 'Built-in Offline Engine') + savedTag;
+      renderResult();
+    }
+
     async function runRequest(e) {
       e.preventDefault();
       const prompt = document.getElementById('askInput').value.trim();
@@ -494,18 +584,8 @@
           })
         });
         const data = await res.json();
-        state.result = data;
-        state.checked = {};
-        const bar = document.getElementById('journeyBar');
-        bar.classList.remove('hidden');
-        document.getElementById('journeyWho').textContent =
-          'Master Manager → ' + data.routed_to.map(x => x === 'arduino' ? 'Arduino Helper' : x === 'coding' ? 'Code Helper' : x).join(' + ');
-        document.getElementById('journeyText').textContent = data.summary.replace(/\*\*/g, '');
-        document.getElementById('journeyEngine').textContent =
-          data.engine === 'live_llm'
-            ? `Live Local AI · ${data.model} (${data.latency_ms}ms)`
-            : 'Built-in Offline Engine · Instant';
-        renderResult();
+        applyRunResult(data);
+        await loadHistory();
       } catch (err) {
         document.getElementById('resultBody').innerHTML = `<div class="mini">Could not reach the studio server: ${esc(err)}</div>`;
       } finally {
@@ -515,9 +595,15 @@
     }
 
     function renderArduinoSvg(a) {
+      const isEsp = a.board_id === 'esp32';
+      const pwr = isEsp ? '3V3' : '5V';
+      const boardLabel = a.board || 'Arduino Uno';
       if (a.preset === 'distance') {
         const open = state.simDist < 20;
         const rot = open ? -70 : 0;
+        const trig = isEsp ? 'GPIO18' : 'D9';
+        const echo = isEsp ? 'GPIO19' : 'D10';
+        const pwm = isEsp ? 'GPIO13' : 'D6';
         return `
           <div class="sim-bar">
             <label>Move object closer: <strong>${state.simDist} cm</strong>
@@ -527,12 +613,12 @@
           </div>
           <svg viewBox="0 0 600 216" style="width:100%;height:auto;border:1px solid var(--border);border-radius:14px;background:var(--soft)">
             <rect x="24" y="26" width="174" height="162" rx="14" fill="var(--card)" stroke="var(--primary)" stroke-width="1.8"/>
-            <text x="42" y="56" font-size="14" font-weight="700" fill="var(--fg)">Arduino Uno</text>
-            <text x="156" y="92" font-size="12" fill="var(--muted)">5V</text>
+            <text x="40" y="56" font-size="14" font-weight="700" fill="var(--fg)">${esc(boardLabel)}</text>
+            <text x="150" y="92" font-size="12" fill="var(--muted)">${pwr}</text>
             <text x="148" y="114" font-size="12" fill="var(--muted)">GND</text>
-            <text x="156" y="136" font-size="12" fill="var(--muted)">D9</text>
-            <text x="150" y="156" font-size="12" fill="var(--muted)">D10</text>
-            <text x="156" y="176" font-size="12" fill="var(--muted)">D6</text>
+            <text x="136" y="136" font-size="11" fill="var(--muted)">${trig}</text>
+            <text x="136" y="156" font-size="11" fill="var(--muted)">${echo}</text>
+            <text x="136" y="176" font-size="11" fill="var(--muted)">${pwm}</text>
             <path d="M 198 88 L 368 60" stroke="#dc2626" stroke-width="2.2" fill="none"/>
             <path d="M 198 110 L 368 80" stroke="#52525b" stroke-width="2.2" fill="none"/>
             <path d="M 198 132 L 368 98" stroke="#2563eb" stroke-width="2.2" fill="none"/>
@@ -540,7 +626,7 @@
             <path d="M 198 172 L 368 166" stroke="#d97706" stroke-width="2.2" fill="none"/>
             <rect x="368" y="34" width="206" height="90" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.5"/>
             <text x="384" y="58" font-size="13" font-weight="700" fill="var(--fg)">Distance Sensor</text>
-            <text x="384" y="78" font-size="12" fill="var(--muted)">HC-SR04 (D9 / D10)</text>
+            <text x="384" y="78" font-size="12" fill="var(--muted)">HC-SR04 (${trig} / ${echo})</text>
             <text x="384" y="106" font-size="13" font-weight="700" fill="var(--primary)">Distance: ${state.simDist} cm</text>
             <rect x="368" y="136" width="206" height="60" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.5"/>
             <text x="384" y="160" font-size="13" font-weight="700" fill="var(--fg)">Servo Motor Gate</text>
@@ -553,6 +639,8 @@
         `;
       }
       const hot = state.simTemp >= 35;
+      const dhtPin = isEsp ? 'GPIO4' : 'D2';
+      const ledPin = isEsp ? 'GPIO2' : 'D13';
       return `
         <div class="sim-bar">
           <label>Test Temperature: <strong>${state.simTemp}°C</strong>
@@ -562,11 +650,11 @@
         </div>
         <svg viewBox="0 0 600 216" style="width:100%;height:auto;border:1px solid var(--border);border-radius:14px;background:var(--soft)">
           <rect x="24" y="26" width="174" height="162" rx="14" fill="var(--card)" stroke="var(--primary)" stroke-width="1.8"/>
-          <text x="42" y="56" font-size="14" font-weight="700" fill="var(--fg)">Arduino Uno</text>
-          <text x="156" y="94" font-size="12" fill="var(--muted)">5V</text>
+          <text x="40" y="56" font-size="14" font-weight="700" fill="var(--fg)">${esc(boardLabel)}</text>
+          <text x="150" y="94" font-size="12" fill="var(--muted)">${pwr}</text>
           <text x="148" y="118" font-size="12" fill="var(--muted)">GND</text>
-          <text x="156" y="142" font-size="12" fill="var(--muted)">D2</text>
-          <text x="150" y="168" font-size="12" fill="var(--muted)">D13</text>
+          <text x="138" y="142" font-size="11" fill="var(--muted)">${dhtPin}</text>
+          <text x="138" y="168" font-size="11" fill="var(--muted)">${ledPin}</text>
           <path d="M 198 90 L 368 60" stroke="#dc2626" stroke-width="2.2" fill="none"/>
           <path d="M 198 114 L 368 82" stroke="#52525b" stroke-width="2.2" fill="none"/>
           <path d="M 198 138 L 368 102" stroke="#2563eb" stroke-width="2.2" fill="none"/>
@@ -576,7 +664,7 @@
           <path d="M 326 164 L 368 164" stroke="#d97706" stroke-width="2.2" fill="none"/>
           <rect x="368" y="34" width="206" height="84" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.5"/>
           <text x="384" y="58" font-size="13" font-weight="700" fill="var(--fg)">Temp Sensor (DHT22)</text>
-          <text x="384" y="78" font-size="12" fill="var(--muted)">Connected to Pin D2</text>
+          <text x="384" y="78" font-size="12" fill="var(--muted)">Connected to ${dhtPin}</text>
           <text x="384" y="104" font-size="13" font-weight="700" fill="var(--primary)">Reading: ${state.simTemp.toFixed(1)} °C</text>
           <rect x="368" y="132" width="206" height="62" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.5"/>
           <text x="384" y="157" font-size="13" font-weight="700" fill="var(--fg)">Warning Red LED</text>
@@ -590,17 +678,21 @@
       const body = document.getElementById('resultBody');
       const copyBtn = document.getElementById('copyBtn');
       const dlBtn = document.getElementById('dlBtn');
+      const wokwiBtn = document.getElementById('wokwiBtn');
+      const bomBtn = document.getElementById('bomBtn');
 
       if (!state.result) {
-        copyBtn.classList.add('hidden');
-        dlBtn.classList.add('hidden');
+        [copyBtn, dlBtn, wokwiBtn, bomBtn].forEach(b => b.classList.add('hidden'));
         body.innerHTML = `<div style="color:var(--muted);font-size:0.9rem">Pick one of the starter ideas above or type your own request to see an interactive preview, wiring checklist, and ready-to-use code.</div>`;
         return;
       }
 
       const { arduino, coding, custom } = state.result;
       copyBtn.classList.remove('hidden');
+      const showArduinoExports = Boolean(arduino && state.result.run_id);
       dlBtn.classList.toggle('hidden', !arduino);
+      wokwiBtn.classList.toggle('hidden', !showArduinoExports);
+      bomBtn.classList.toggle('hidden', !showArduinoExports);
 
       if (state.view === 'visual') {
         let html = '';
@@ -610,11 +702,15 @@
               <strong style="font-size:1rem">${esc(arduino.title)}</strong>
               ${renderArduinoSvg(arduino)}
               <div class="grid-3">
-                ${arduino.checks.map(c => `
-                  <div class="mini">
-                    <strong style="color:${c.status === 'pass' ? 'var(--ok)' : 'var(--warn)'}">${c.status === 'pass' ? '✓' : '!'} ${esc(c.rule)}</strong>
-                    <div style="color:var(--muted);margin-top:2px">${esc(c.detail)}</div>
-                  </div>`).join('')}
+                ${arduino.checks.map(c => {
+                  const clr = c.status === 'pass' ? 'var(--ok)' : (c.status === 'error' ? 'var(--danger)' : 'var(--warn)');
+                  const sym = c.status === 'pass' ? '✓' : (c.status === 'error' ? '✕' : '!');
+                  return `
+                    <div class="mini">
+                      <strong style="color:${clr}">${sym} ${esc(c.rule)}</strong>
+                      <div style="color:var(--muted);margin-top:2px">${esc(c.detail)}</div>
+                    </div>`;
+                }).join('')}
               </div>
             </div>`;
         }
@@ -681,14 +777,19 @@
       }
     }
 
-    function downloadIno() {
+    function exportCurrent(fmt) {
+      if (state.result?.run_id) {
+        window.location.href = `/api/manager/history/${state.result.run_id}/export?fmt=${encodeURIComponent(fmt)}`;
+        return;
+      }
       const sketch = state.result?.arduino?.sketch;
-      if (!sketch) return;
-      const blob = new Blob([sketch], { type: 'text/plain' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = (state.result.arduino.preset || 'nanoai_sketch') + '.ino';
-      a.click();
+      if (fmt === 'ino' && sketch) {
+        const blob = new Blob([sketch], { type: 'text/plain' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = (state.result.arduino.preset || 'nanoai_sketch') + '.ino';
+        a.click();
+      }
     }
 
     async function boot() {
@@ -707,7 +808,12 @@
         if (Array.isArray(hData.helpers)) state.helpers = hData.helpers;
       } catch {}
       await probeModels(state.baseUrl);
-      runIdea('Make an Arduino Uno temperature alarm with DHT22 sensor and red LED');
+      await loadHistory();
+      if (state.history.length > 0) {
+        await openHistoryRun(state.history[0].id);
+      } else {
+        runIdea('Make an Arduino Uno temperature alarm with DHT22 sensor and red LED');
+      }
     }
     boot();
   </script>
