@@ -3,38 +3,47 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>nanoAi — Friendly Local AI Workspace</title>
-  <meta name="description" content="Warm, friendly single-screen Master Manager interface for local open-source Nano-AI helpers." />
+  <title>nanoAi Studio — Active Local AI Workspace</title>
+  <meta name="description" content="Interactive local workspace for nanoAi: autonomous coding, interactive SVG application block diagrams, live Arduino/ESP32 simulation, and safety review." />
   <style>
     :root {
-      --bg: #f7f8f5;
-      --card: #ffffff;
-      --soft: #eff2ed;
-      --border: #dfe4dc;
-      --fg: #18211c;
-      --muted: #5a6760;
+      --bg: #f4f6f2;
+      --surface: #ffffff;
+      --soft: #ebf0e9;
+      --soft-hover: #e1e8de;
+      --border: #d7e0d4;
+      --fg: #151e19;
+      --muted: #526259;
       --primary: #0f766e;
+      --primary-hover: #0d635c;
       --primary-fg: #ffffff;
+      --primary-tint: rgba(15, 118, 110, 0.1);
       --ok: #15803d;
       --warn: #b45309;
       --danger: #b91c1c;
-      --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --shadow-sm: 0 1px 2px rgba(15, 30, 22, 0.05), 0 4px 12px rgba(15, 30, 22, 0.04);
+      --shadow-md: 0 6px 20px rgba(15, 30, 22, 0.08);
+      --sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius: 16px;
     }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #111614;
-        --card: #18201c;
-        --soft: #1f2924;
-        --border: #2c3832;
-        --fg: #ecf2ee;
-        --muted: #93a39a;
-        --primary: #14b8a6;
-        --primary-fg: #06211e;
-        --ok: #4ade80;
-        --warn: #fbbf24;
-        --danger: #f87171;
-      }
+    html[data-theme="dark"] {
+      --bg: #0f1412;
+      --surface: #171f1b;
+      --soft: #1f2a24;
+      --soft-hover: #27352e;
+      --border: #2c3a33;
+      --fg: #edf3ef;
+      --muted: #94a59c;
+      --primary: #14b8a6;
+      --primary-hover: #2dd4bf;
+      --primary-fg: #05221f;
+      --primary-tint: rgba(20, 184, 166, 0.14);
+      --ok: #4ade80;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 16px rgba(0, 0, 0, 0.24);
+      --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.36);
     }
     * { box-sizing: border-box; }
     body {
@@ -43,27 +52,36 @@
       background: var(--bg);
       color: var(--fg);
       line-height: 1.5;
+      transition: background 0.2s ease, color 0.2s ease;
+      -webkit-font-smoothing: antialiased;
     }
     .wrap {
-      max-width: 980px;
+      max-width: 1060px;
       margin: 0 auto;
-      padding: 20px 16px 40px;
+      padding: 20px 18px 56px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
     }
+
+    /* Header */
     header {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
     }
     .brand { display: flex; align-items: center; gap: 12px; }
     .logo {
       width: 40px;
       height: 40px;
-      border-radius: 14px;
+      border-radius: 12px;
       background: var(--primary);
       color: var(--primary-fg);
       display: flex;
@@ -71,33 +89,88 @@
       justify-content: center;
       font-weight: 800;
       font-size: 0.95rem;
+      letter-spacing: -0.02em;
+      transition: transform 0.2s ease;
     }
-    .brand h1 { margin: 0; font-size: 1.1rem; font-weight: 700; }
-    .brand p { margin: 0; font-size: 0.8rem; color: var(--muted); }
+    .logo:hover { transform: rotate(-4deg) scale(1.04); }
+    .brand h1 { margin: 0; font-size: 1.08rem; font-weight: 700; letter-spacing: -0.01em; }
+    .brand p { margin: 0; font-size: 0.79rem; color: var(--muted); }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* Interactive Controls */
+    .status-btn, .btn-soft, .pill, .idea, .tab {
+      transition: transform 0.14s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
     .status-btn {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 7px 14px;
+      gap: 7px;
+      padding: 7px 13px;
       border-radius: 999px;
       border: 1px solid var(--border);
-      background: var(--card);
+      background: var(--soft);
       color: var(--fg);
       font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
     }
-    .status-btn:hover { border-color: var(--primary); }
-    .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--ok); display: inline-block; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 20px;
+    .status-btn:hover { background: var(--soft-hover); transform: translateY(-1px); }
+    .status-btn:active { transform: translateY(0); }
+    .status-btn.active {
+      background: var(--primary);
+      color: var(--primary-fg);
+      border-color: var(--primary);
     }
-    .hero h2 { margin: 0 0 4px; font-size: 1.25rem; font-weight: 700; }
-    .hero p { margin: 0 0 14px; font-size: 0.9rem; color: var(--muted); }
-    .pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--ok);
+      display: inline-block;
+    }
+    .dot.pulse { animation: softPulse 2s ease-in-out infinite; }
+    @keyframes softPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.85); }
+    }
+
+    /* Surfaces */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+    .slide-panel {
+      animation: slideDown 0.18s ease-out;
+    }
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Hero Ask Section */
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .hero h2 { margin: 0 0 3px; font-size: 1.2rem; font-weight: 700; letter-spacing: -0.015em; }
+    .hero p { margin: 0; font-size: 0.88rem; color: var(--muted); }
+    .kbd {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 3px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--soft);
+      color: var(--muted);
+    }
+    .pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
     .pill {
       padding: 6px 13px;
       border-radius: 999px;
@@ -108,6 +181,7 @@
       font-weight: 600;
       cursor: pointer;
     }
+    .pill:hover { background: var(--soft-hover); transform: translateY(-1px); }
     .pill.active {
       background: var(--primary);
       color: var(--primary-fg);
@@ -116,15 +190,20 @@
     .ask-row { display: flex; gap: 10px; flex-wrap: wrap; }
     .ask-row input {
       flex: 1;
-      min-width: 220px;
+      min-width: 240px;
       padding: 12px 15px;
       border-radius: 12px;
       border: 1px solid var(--border);
       background: var(--soft);
       color: var(--fg);
-      font-size: 0.95rem;
+      font-size: 0.94rem;
+      transition: border-color 0.15s ease, background 0.15s ease;
     }
-    .ask-row input:focus { outline: none; border-color: var(--primary); }
+    .ask-row input:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: var(--surface);
+    }
     .btn {
       border: none;
       border-radius: 12px;
@@ -134,7 +213,11 @@
       font-weight: 700;
       font-size: 0.9rem;
       cursor: pointer;
+      transition: transform 0.14s ease, background 0.15s ease;
     }
+    .btn:hover:not(:disabled) { background: var(--primary-hover); transform: translateY(-1px); }
+    .btn:active:not(:disabled) { transform: translateY(0); }
+    .btn:disabled { opacity: 0.65; cursor: wait; }
     .btn-soft {
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -145,8 +228,14 @@
       font-size: 0.8rem;
       cursor: pointer;
     }
-    .ideas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
-    .ideas span { font-size: 0.78rem; color: var(--muted); }
+    .btn-soft:hover { background: var(--soft-hover); transform: translateY(-1px); }
+    .btn-soft.active {
+      background: var(--primary);
+      color: var(--primary-fg);
+      border-color: var(--primary);
+    }
+    .ideas { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 12px; }
+    .ideas span { font-size: 0.78rem; color: var(--muted); font-weight: 500; }
     .idea {
       padding: 5px 12px;
       border-radius: 999px;
@@ -156,7 +245,38 @@
       font-size: 0.78rem;
       cursor: pointer;
     }
-    .idea:hover { border-color: var(--primary); }
+    .idea:hover { background: var(--soft-hover); transform: translateY(-1px); }
+
+    /* Live Progress Rail */
+    .progress-rail {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--soft);
+      font-size: 0.8rem;
+      flex-wrap: wrap;
+    }
+    .step-chip {
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .step-chip.active {
+      background: var(--primary);
+      color: var(--primary-fg);
+      border-color: var(--primary);
+    }
+    .step-chip.done {
+      color: var(--ok);
+      border-color: var(--ok);
+    }
+
+    /* Status Strip */
     .journey {
       display: flex;
       flex-wrap: wrap;
@@ -165,19 +285,21 @@
       gap: 10px;
       padding: 12px 16px;
       border-radius: 14px;
-      background: var(--card);
+      background: var(--surface);
       border: 1px solid var(--border);
       font-size: 0.83rem;
+      box-shadow: var(--shadow-sm);
     }
     .tag {
       padding: 4px 10px;
       border-radius: 999px;
-      background: var(--soft);
-      border: 1px solid var(--border);
+      background: var(--primary-tint);
       color: var(--primary);
       font-weight: 700;
       font-size: 0.78rem;
     }
+
+    /* Main Workspace Card */
     .result-card { padding: 0; overflow: hidden; }
     .result-head {
       padding: 12px 18px;
@@ -190,38 +312,87 @@
     }
     .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
     .tab {
-      border: none;
+      border: 1px solid transparent;
       background: transparent;
       color: var(--muted);
       font-weight: 600;
-      font-size: 0.85rem;
-      padding: 7px 12px;
-      border-radius: 9px;
+      font-size: 0.84rem;
+      padding: 7px 13px;
+      border-radius: 10px;
       cursor: pointer;
     }
-    .tab.active { background: var(--soft); color: var(--fg); }
+    .tab:hover { background: var(--soft); color: var(--fg); }
+    .tab.active {
+      background: var(--soft);
+      border-color: var(--border);
+      color: var(--fg);
+    }
     .result-body { padding: 18px; display: flex; flex-direction: column; gap: 16px; }
+
+    /* Simulator & Interactive Diagram */
     .sim-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
       padding: 12px 14px;
       border-radius: 12px;
       background: var(--soft);
       border: 1px solid var(--border);
-      font-size: 0.86rem;
+      font-size: 0.85rem;
     }
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .sim-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    input[type="range"] { accent-color: var(--primary); cursor: pointer; }
+    .board-switch { display: inline-flex; gap: 5px; flex-wrap: wrap; }
+
+    /* Interactive Block Diagram SVG */
+    .diagram-stage {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--soft);
+      overflow: auto;
+      padding: 10px;
+      min-height: 280px;
+    }
+    .diagram-node { cursor: pointer; transition: opacity 0.16s ease; }
+    .diagram-node rect { transition: transform 0.16s ease, stroke-width 0.16s ease; }
+    .diagram-node:hover rect { stroke-width: 2.4; }
+    .diagram-edge { transition: opacity 0.16s ease, stroke-width 0.16s ease; }
+    .flow-wire {
+      stroke-dasharray: 8 6;
+      animation: wireFlow 0.7s linear infinite;
+    }
+    @keyframes wireFlow {
+      from { stroke-dashoffset: 28; }
+      to { stroke-dashoffset: 0; }
+    }
+    .inspector-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--soft);
+      border: 1px solid var(--border);
+      font-size: 0.83rem;
+    }
+
+    /* Grids & Items */
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; }
     .mini {
-      padding: 10px 12px;
+      padding: 11px 13px;
       border-radius: 12px;
       background: var(--soft);
       border: 1px solid var(--border);
       font-size: 0.82rem;
+      transition: background 0.15s ease, transform 0.15s ease;
     }
+    .mini.clickable { cursor: pointer; }
+    .mini.clickable:hover { background: var(--soft-hover); transform: translateY(-1px); }
     .check-item {
       display: flex;
       align-items: flex-start;
@@ -230,9 +401,10 @@
       border-radius: 12px;
       background: var(--soft);
       border: 1px solid var(--border);
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       cursor: pointer;
     }
+    .check-item:hover { background: var(--soft-hover); }
     pre {
       margin: 0;
       padding: 14px;
@@ -248,11 +420,36 @@
       padding: 7px 10px;
       border-radius: 9px;
       border: 1px solid var(--border);
-      background: var(--card);
+      background: var(--surface);
       color: var(--fg);
       font-size: 0.82rem;
     }
     .hidden { display: none !important; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      background: var(--fg);
+      color: var(--bg);
+      font-size: 0.82rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 640px) {
+      .wrap { padding: 14px 12px 44px; }
+      header, .card { padding: 14px; }
+    }
   </style>
 </head>
 <body>
@@ -261,63 +458,50 @@
       <div class="brand">
         <div class="logo">nA</div>
         <div>
-          <h1>nanoAi</h1>
-          <p id="workspaceLabel">Your friendly local AI workspace</p>
+          <h1>nanoAi Studio</h1>
+          <p id="workspaceLabel">Connecting to local workspace...</p>
         </div>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <button class="status-btn" onclick="toggleDiagram()">
+      <div class="header-actions">
+        <button id="btnExplorer" class="status-btn" onclick="openDiagramTab()">
           <span>Block Diagram</span>
         </button>
-        <button class="status-btn" onclick="toggleHistory()">
+        <button id="btnHistory" class="status-btn" onclick="toggleHistory()">
           <span id="historyCount">History (0)</span>
         </button>
-        <button class="status-btn" onclick="toggleSettings()">
-          <span id="aiDot" class="dot"></span>
+        <button id="btnSettings" class="status-btn" onclick="toggleSettings()">
+          <span id="aiDot" class="dot pulse"></span>
           <span id="aiStatus">Checking local AI...</span>
+        </button>
+        <button id="btnTheme" class="status-btn" onclick="toggleTheme()" title="Switch light/dark theme">
+          <span id="themeLabel">Dark</span>
         </button>
       </div>
     </header>
 
-    <!-- Collapsible Application Block Diagram Panel -->
-    <section id="diagramPanel" class="card hidden" style="display:flex;flex-direction:column;gap:12px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-        <div>
-          <strong style="font-size:0.95rem">Application Block Diagram</strong>
-          <div style="font-size:0.8rem;color:var(--muted)">Auto-generated module &amp; dependency map for this repository.</div>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="btn-soft" onclick="showDiagram('ascii')">ASCII</button>
-          <button class="btn-soft" onclick="showDiagram('mermaid')">Mermaid</button>
-          <button class="btn-soft" onclick="toggleDiagram()">Close</button>
-        </div>
-      </div>
-      <pre id="diagramOut" style="margin:0;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);overflow:auto;max-height:360px;font-size:0.8rem">Loading block diagram...</pre>
-    </section>
-
     <!-- Collapsible Saved History Panel -->
-    <section id="historyPanel" class="card hidden" style="display:flex;flex-direction:column;gap:12px">
+    <section id="historyPanel" class="card slide-panel hidden" style="display:flex;flex-direction:column;gap:12px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
         <div>
           <strong style="font-size:0.95rem">Saved Projects &amp; History</strong>
-          <div style="font-size:0.8rem;color:var(--muted)">Automatically saved locally in SQLite (.nanoai/studio.db). Click any project to reopen it.</div>
+          <div style="font-size:0.8rem;color:var(--muted)">Saved locally in SQLite (.nanoai/studio.db). Click any item to restore it.</div>
         </div>
         <button class="btn-soft" onclick="toggleHistory()">Close</button>
       </div>
       <div id="historyList" class="grid-2"></div>
     </section>
 
-    <!-- Collapsible Friendly Helpers & Local AI Settings -->
-    <section id="settingsPanel" class="card hidden" style="display:flex;flex-direction:column;gap:14px">
+    <!-- Collapsible Helpers & Local AI Settings -->
+    <section id="settingsPanel" class="card slide-panel hidden" style="display:flex;flex-direction:column;gap:14px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
         <div>
           <strong style="font-size:0.95rem">Helpers &amp; Local Open-Source AI</strong>
-          <div style="font-size:0.8rem;color:var(--muted)">Runs privately on your machine. If Ollama isn't running, the built-in offline engine steps in automatically.</div>
+          <div style="font-size:0.8rem;color:var(--muted)">Connect to Ollama or vLLM locally, or let the built-in offline engine run automatically.</div>
         </div>
         <button class="btn-soft" onclick="toggleSettings()">Done</button>
       </div>
       <div class="mini" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
-        <span>Local AI Server (Ollama / vLLM):</span>
+        <span>Local AI Endpoint:</span>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <input id="baseUrlInput" class="small-input" value="http://localhost:11434/v1" style="min-width:220px" />
           <button class="btn-soft" type="button" onclick="probeModels(document.getElementById('baseUrlInput').value)">Check Connection</button>
@@ -325,35 +509,46 @@
       </div>
       <div id="helpersGrid" class="grid-2"></div>
       <form onsubmit="addHelper(event)" style="display:flex;gap:8px;flex-wrap:wrap">
-        <input id="newHelperName" class="small-input" style="flex:1;min-width:200px" placeholder="Add a new helper (e.g., SQL Helper, IoT Helper)..." required />
+        <input id="newHelperName" class="small-input" style="flex:1;min-width:200px" placeholder="Add a custom helper (e.g., SQL Helper, IoT Helper)..." required />
         <button class="btn" style="padding:8px 16px;font-size:0.82rem" type="submit">+ Add Helper</button>
       </form>
     </section>
 
-    <!-- Hero Ask Card -->
+    <!-- Interactive Command Bar -->
     <section class="card hero">
-      <h2>What would you like to build today?</h2>
-      <p>Describe your idea in plain words — the Master Manager picks the right helper, checks electrical safety (Uno, Nano, ESP32), and saves your work locally.</p>
+      <div class="hero-top">
+        <div>
+          <h2>Build, visualize, and verify in real time</h2>
+          <p>Run autonomous code analysis, interactive application block diagrams, or live hardware circuit simulations.</p>
+        </div>
+        <span class="kbd">Ctrl / ⌘ + K</span>
+      </div>
       <div class="pills" role="tablist" aria-label="Choose helper">
         <button id="pill-auto" class="pill active" onclick="pickHelper('auto')">Smart Auto</button>
-        <button id="pill-arduino" class="pill" onclick="pickHelper('arduino')">Arduino &amp; Circuits</button>
         <button id="pill-coding" class="pill" onclick="pickHelper('coding')">Code &amp; Review</button>
+        <button id="pill-arduino" class="pill" onclick="pickHelper('arduino')">Arduino &amp; Circuits</button>
       </div>
       <form class="ask-row" onsubmit="runRequest(event)">
-        <input id="askInput" type="text" placeholder="Example: Make an ESP32 temperature alarm with a red LED..." />
-        <button id="sendBtn" class="btn" type="submit">Build It</button>
+        <input id="askInput" type="text" placeholder="Describe a task, search symbols, or design an Arduino/ESP32 circuit..." />
+        <button id="sendBtn" class="btn" type="submit">Run Now</button>
       </form>
+      <div id="progressRail" class="progress-rail hidden">
+        <span id="step-route" class="step-chip">1. Routing</span>
+        <span id="step-work" class="step-chip">2. Analyzing</span>
+        <span id="step-check" class="step-chip">3. Safety Checks</span>
+        <span id="step-done" class="step-chip">4. Ready</span>
+      </div>
       <div class="ideas">
-        <span>Try an idea:</span>
-        <button class="idea" onclick="runIdea('Make an Arduino Uno temperature alarm with DHT22 sensor and red LED')">Uno Temp Alarm</button>
-        <button class="idea" onclick="runIdea('Make an ESP32 3.3V temperature alarm with DHT22 sensor and red LED')">ESP32 Temp Alarm</button>
+        <span>Quick actions:</span>
+        <button class="idea" onclick="runIdea('Search my repo for Agent and check git diff safety')">Analyze Codebase</button>
+        <button class="idea" onclick="openDiagramTab()">Interactive Block Diagram</button>
+        <button class="idea" onclick="runIdea('Make an Arduino Uno temperature alarm with DHT22 sensor and red LED')">Uno Temp Simulator</button>
+        <button class="idea" onclick="runIdea('Make an ESP32 3.3V temperature alarm with DHT22 sensor and red LED')">ESP32 3.3V Alarm</button>
         <button class="idea" onclick="runIdea('Build an Arduino Nano ultrasonic distance gate with HC-SR04 and servo')">Nano Auto Gate</button>
-        <button class="idea" onclick="runIdea('Search my repo for Agent and check git diff safety')">Check My Code</button>
-        <button class="idea" onclick="runIdea('Design an Arduino DHT22 alarm and search Python code in repo')">Arduino + Code Together</button>
       </div>
     </section>
 
-    <!-- Plain-English Status Strip -->
+    <!-- Live Run Status Strip -->
     <section id="journeyBar" class="journey hidden">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <span id="journeyWho" class="tag">Master Manager</span>
@@ -362,11 +557,13 @@
       <span id="journeyEngine" style="font-size:0.78rem;color:var(--muted)"></span>
     </section>
 
-    <!-- Result Card -->
+    <!-- Active Multi-Tab Workspace -->
     <section class="card result-card">
       <div class="result-head">
         <div class="tabs" role="tablist">
           <button id="vtab-visual" class="tab active" onclick="setView('visual')">Interactive Preview</button>
+          <button id="vtab-diagram" class="tab" onclick="setView('diagram')">Block Diagram</button>
+          <button id="vtab-search" class="tab" onclick="setView('search')">Live Search</button>
           <button id="vtab-steps" class="tab" onclick="setView('steps')">Checklist &amp; Safety</button>
           <button id="vtab-code" class="tab" onclick="setView('code')">Ready Code</button>
         </div>
@@ -381,12 +578,17 @@
     </section>
   </div>
 
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
   <script>
     const state = {
       mode: 'auto',
       view: 'visual',
       simTemp: 30,
       simDist: 28,
+      simPlaying: false,
+      simDir: 1,
+      simTimer: null,
       baseUrl: 'http://localhost:11434/v1',
       llmOnline: false,
       models: ['qwen2.5-coder:7b', 'deepseek-r1:8b', 'llama3.2:3b'],
@@ -395,65 +597,368 @@
         { id: 'coding', name: 'Coding Nano-AI', field: 'Software Engineering', model: 'qwen2.5-coder:7b' }
       ],
       history: [],
-      diagram: null,
+      diagramData: null,
+      diagramMode: 'svg',
+      selectedNodeId: null,
+      hoveredNodeId: null,
+      liveQuery: '',
+      liveHits: [],
+      liveReview: '',
       checked: {},
       result: null
     };
+
+    let searchDebounce = null;
+    let toastTimer = null;
 
     function esc(s) {
       return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
-    async function toggleDiagram() {
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+    }
+
+    /* Theme Switcher */
+    function initTheme() {
+      const saved = localStorage.getItem('nanoai-theme');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const theme = saved || (prefersDark ? 'dark' : 'light');
+      applyTheme(theme);
+    }
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      document.getElementById('themeLabel').textContent = theme === 'dark' ? 'Light' : 'Dark';
+      localStorage.setItem('nanoai-theme', theme);
+    }
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme') || 'light';
+      applyTheme(current === 'dark' ? 'light' : 'dark');
+    }
+
+    /* Panel Toggles & Shortcuts */
+    function closePanels() {
       document.getElementById('historyPanel').classList.add('hidden');
       document.getElementById('settingsPanel').classList.add('hidden');
-      const panel = document.getElementById('diagramPanel');
-      panel.classList.toggle('hidden');
-      if (!panel.classList.contains('hidden') && !state.diagram) {
-        const res = await fetch('/api/diagram');
-        state.diagram = await res.json();
-        showDiagram('ascii');
+      document.getElementById('btnHistory').classList.remove('active');
+      document.getElementById('btnSettings').classList.remove('active');
+    }
+    function toggleSettings() {
+      const panel = document.getElementById('settingsPanel');
+      const willOpen = panel.classList.contains('hidden');
+      closePanels();
+      if (willOpen) {
+        panel.classList.remove('hidden');
+        document.getElementById('btnSettings').classList.add('active');
+        renderHelpers();
       }
     }
-
-    function showDiagram(mode) {
-      document.getElementById('diagramOut').textContent = (state.diagram && state.diagram[mode]) || '';
-    }
-
-    function toggleSettings() {
-      document.getElementById('diagramPanel').classList.add('hidden');
-      document.getElementById('historyPanel').classList.add('hidden');
-      document.getElementById('settingsPanel').classList.toggle('hidden');
-      renderHelpers();
-    }
-
     function toggleHistory() {
-      document.getElementById('diagramPanel').classList.add('hidden');
-      document.getElementById('settingsPanel').classList.add('hidden');
-      document.getElementById('historyPanel').classList.toggle('hidden');
-      loadHistory();
+      const panel = document.getElementById('historyPanel');
+      const willOpen = panel.classList.contains('hidden');
+      closePanels();
+      if (willOpen) {
+        panel.classList.remove('hidden');
+        document.getElementById('btnHistory').classList.add('active');
+        loadHistory();
+      }
     }
+    function openDiagramTab() {
+      closePanels();
+      setView('diagram');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        const inp = document.getElementById('askInput');
+        inp.focus();
+        inp.select();
+      } else if (e.key === 'Escape') {
+        closePanels();
+      }
+    });
 
     function pickHelper(mode) {
       state.mode = mode;
-      ['auto', 'arduino', 'coding'].forEach(m => {
+      ['auto', 'coding', 'arduino'].forEach(m => {
         document.getElementById('pill-' + m).classList.toggle('active', m === mode);
       });
     }
 
-    function setView(v) {
+    function stopSimulation() {
+      state.simPlaying = false;
+      if (state.simTimer) {
+        clearInterval(state.simTimer);
+        state.simTimer = null;
+      }
+    }
+
+    function toggleSimulation(preset) {
+      if (state.simPlaying) {
+        stopSimulation();
+        renderResult();
+        return;
+      }
+      state.simPlaying = true;
+      state.simTimer = setInterval(() => {
+        if (preset === 'distance') {
+          state.simDist += state.simDir * 2;
+          if (state.simDist >= 50) state.simDir = -1;
+          if (state.simDist <= 6) state.simDir = 1;
+        } else {
+          state.simTemp += state.simDir * 1.5;
+          if (state.simTemp >= 46) state.simDir = -1;
+          if (state.simTemp <= 20) state.simDir = 1;
+        }
+        renderResult();
+      }, 150);
+      renderResult();
+    }
+
+    async function setView(v) {
+      if (v !== 'visual') stopSimulation();
       state.view = v;
-      ['visual', 'steps', 'code'].forEach(k => {
+      ['visual', 'diagram', 'search', 'steps', 'code'].forEach(k => {
         document.getElementById('vtab-' + k).classList.toggle('active', k === v);
       });
+      document.getElementById('btnExplorer').classList.toggle('active', v === 'diagram');
+      if (v === 'diagram' && !state.diagramData) {
+        await loadDiagram();
+      }
       renderResult();
     }
 
     function runIdea(text) {
       document.getElementById('askInput').value = text;
+      setView('visual');
       runRequest(new Event('submit'));
     }
 
+    /* Progress Rail */
+    function setProgress(stepIdx) {
+      const rail = document.getElementById('progressRail');
+      const ids = ['step-route', 'step-work', 'step-check', 'step-done'];
+      if (stepIdx < 0) {
+        rail.classList.add('hidden');
+        return;
+      }
+      rail.classList.remove('hidden');
+      ids.forEach((id, idx) => {
+        const el = document.getElementById(id);
+        el.classList.toggle('done', idx < stepIdx);
+        el.classList.toggle('active', idx === stepIdx);
+      });
+    }
+
+    /* Block Diagram Loader & Interactive SVG Renderer */
+    async function loadDiagram(force = false) {
+      if (state.diagramData && !force) return;
+      try {
+        const res = await fetch('/api/diagram');
+        state.diagramData = await res.json();
+        const nodes = state.diagramData?.diagram?.nodes || [];
+        if (nodes.length && !state.selectedNodeId) {
+          state.selectedNodeId = nodes[0].id;
+        }
+      } catch (err) {
+        showToast('Could not load block diagram');
+      }
+    }
+
+    function renderInteractiveDiagramSvg(diagram) {
+      const nodes = diagram?.nodes || [];
+      const edges = diagram?.edges || [];
+      if (!nodes.length) {
+        return `<div class="mini" style="color:var(--muted)">No supported source files found in this workspace.</div>`;
+      }
+
+      // Compute simple layered layout (sources on left, leaf dependencies on right)
+      const inDeg = Object.fromEntries(nodes.map(n => [n.id, 0]));
+      const outMap = Object.fromEntries(nodes.map(n => [n.id, []]));
+      const inMap = Object.fromEntries(nodes.map(n => [n.id, []]));
+      edges.forEach(e => {
+        if (outMap[e.source]) outMap[e.source].push(e.target);
+        if (inMap[e.target]) inMap[e.target].push(e.source);
+        if (inDeg[e.target] !== undefined) inDeg[e.target]++;
+      });
+
+      const layerOf = {};
+      nodes.forEach(n => {
+        const outs = (outMap[n.id] || []).length;
+        const ins = (inMap[n.id] || []).length;
+        if (outs === 0) layerOf[n.id] = 2;
+        else if (ins === 0) layerOf[n.id] = 0;
+        else layerOf[n.id] = 1;
+      });
+
+      const columns = [[], [], []];
+      nodes.forEach(n => columns[layerOf[n.id]].push(n));
+      const activeCols = columns.filter(c => c.length > 0);
+      const boxW = 200, boxH = 74, colGap = 86, rowGap = 24, padX = 28, padY = 26;
+      const maxRows = Math.max(...activeCols.map(c => c.length), 1);
+      const width = padX * 2 + activeCols.length * boxW + Math.max(0, activeCols.length - 1) * colGap;
+      const height = padY * 2 + maxRows * boxH + Math.max(0, maxRows - 1) * rowGap;
+
+      const pos = {};
+      activeCols.forEach((col, cIdx) => {
+        const colHeight = col.length * boxH + Math.max(0, col.length - 1) * rowGap;
+        const startY = (height - colHeight) / 2;
+        col.forEach((node, rIdx) => {
+          pos[node.id] = {
+            x: padX + cIdx * (boxW + colGap),
+            y: startY + rIdx * (boxH + rowGap),
+            node
+          };
+        });
+      });
+
+      const focusId = state.hoveredNodeId || state.selectedNodeId;
+      const connected = new Set();
+      if (focusId) {
+        connected.add(focusId);
+        edges.forEach(e => {
+          if (e.source === focusId || e.target === focusId) {
+            connected.add(e.source);
+            connected.add(e.target);
+          }
+        });
+      }
+
+      const edgeSvg = edges.map(e => {
+        const s = pos[e.source];
+        const t = pos[e.target];
+        if (!s || !t) return '';
+        const x1 = s.x + boxW;
+        const y1 = s.y + boxH / 2;
+        const x2 = t.x;
+        const y2 = t.y + boxH / 2;
+        const sameCol = Math.abs(s.x - t.x) < 10;
+        const d = sameCol
+          ? `M ${x1} ${y1} C ${x1 + 48} ${y1}, ${x1 + 48} ${y2}, ${x1} ${y2}`
+          : `M ${x1} ${y1} C ${(x1 + x2) / 2} ${y1}, ${(x1 + x2) / 2} ${y2}, ${x2} ${y2}`;
+        const isFocus = focusId && (e.source === focusId || e.target === focusId);
+        const opacity = focusId ? (isFocus ? 1 : 0.18) : 0.72;
+        const cls = isFocus ? 'diagram-edge flow-wire' : 'diagram-edge';
+        return `<path class="${cls}" d="${d}" fill="none" stroke="${isFocus ? 'var(--primary)' : 'var(--muted)'}" stroke-width="${isFocus ? 2.4 : 1.5}" opacity="${opacity}" marker-end="url(#arrow${isFocus ? '-active' : ''})" />`;
+      }).join('');
+
+      const nodeSvg = nodes.map(n => {
+        const p = pos[n.id];
+        const isSelected = state.selectedNodeId === n.id;
+        const isRelated = !focusId || connected.has(n.id);
+        const opacity = isRelated ? 1 : 0.35;
+        const symPreview = (n.key_symbols || []).slice(0, 2).join(', ') || n.path_prefix;
+        return `
+          <g class="diagram-node" opacity="${opacity}"
+             onclick="selectDiagramNode('${esc(n.id)}')"
+             onmouseenter="hoverDiagramNode('${esc(n.id)}')"
+             onmouseleave="hoverDiagramNode(null)">
+            <rect x="${p.x}" y="${p.y}" width="${boxW}" height="${boxH}" rx="12"
+                  fill="var(--surface)"
+                  stroke="${isSelected ? 'var(--primary)' : 'var(--border)'}"
+                  stroke-width="${isSelected ? 2.4 : 1.4}" />
+            <text x="${p.x + 14}" y="${p.y + 24}" font-size="13" font-weight="700" fill="var(--fg)">${esc(n.label)}</text>
+            <text x="${p.x + boxW - 12}" y="${p.y + 23}" text-anchor="end" font-size="10.5" font-weight="600" fill="var(--primary)">${esc(n.primary_language)}</text>
+            <text x="${p.x + 14}" y="${p.y + 44}" font-size="11" fill="var(--muted)">${n.file_count} files · ${n.symbol_count} symbols</text>
+            <text x="${p.x + 14}" y="${p.y + 61}" font-size="10.5" font-family="var(--mono)" fill="var(--muted)">${esc(symPreview.slice(0, 26))}</text>
+          </g>
+        `;
+      }).join('');
+
+      return `
+        <div class="diagram-stage">
+          <svg id="activeDiagramSvg" viewBox="0 0 ${width} ${height}" style="width:100%;min-width:${Math.min(width, 620)}px;height:auto;display:block">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted)" />
+              </marker>
+              <marker id="arrow-active" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)" />
+              </marker>
+            </defs>
+            ${edgeSvg}
+            ${nodeSvg}
+          </svg>
+        </div>
+      `;
+    }
+
+    function selectDiagramNode(id) {
+      state.selectedNodeId = id;
+      renderResult();
+    }
+    function hoverDiagramNode(id) {
+      if (state.hoveredNodeId === id) return;
+      state.hoveredNodeId = id;
+      renderResult();
+    }
+    function setDiagramMode(mode) {
+      state.diagramMode = mode;
+      renderResult();
+    }
+    function copyMermaid() {
+      const m = state.diagramData?.mermaid || '';
+      if (m && navigator.clipboard) {
+        navigator.clipboard.writeText(m);
+        showToast('Mermaid diagram copied!');
+      }
+    }
+    function downloadDiagramSvg() {
+      const svg = document.getElementById('activeDiagramSvg');
+      if (!svg) return;
+      const blob = new Blob([svg.outerHTML], { type: 'image/svg+xml' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (state.diagramData?.diagram?.app_name || 'application') + '-block-diagram.svg';
+      a.click();
+      showToast('SVG downloaded');
+    }
+    function searchFromNode(label) {
+      state.liveQuery = label;
+      setView('search');
+      runLiveSearch(label);
+    }
+
+    /* Live Instant Code Search */
+    function onSearchInput(val) {
+      state.liveQuery = val;
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => runLiveSearch(val), 180);
+    }
+    async function runLiveSearch(query) {
+      const q = (query || '').trim();
+      if (!q) {
+        state.liveHits = [];
+        renderResult();
+        return;
+      }
+      try {
+        const res = await fetch('/api/search?q=' + encodeURIComponent(q) + '&top_k=10');
+        const data = await res.json();
+        state.liveHits = data.hits || [];
+      } catch {
+        state.liveHits = [];
+      }
+      renderResult();
+    }
+    async function refreshLiveReview() {
+      try {
+        const res = await fetch('/api/review');
+        const data = await res.json();
+        state.liveReview = data.markdown || '';
+        showToast('Git diff review refreshed');
+      } catch {
+        state.liveReview = 'Could not run review.';
+      }
+      renderResult();
+    }
+
+    /* History, Helpers, Model Probing */
     async function loadHistory() {
       try {
         const res = await fetch('/api/manager/history?limit=20');
@@ -473,8 +978,8 @@
         return;
       }
       list.innerHTML = state.history.map(item => `
-        <div class="mini" style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
-          <div style="cursor:pointer;flex:1" onclick="openHistoryRun(${item.id})">
+        <div class="mini clickable" style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+          <div style="flex:1" onclick="openHistoryRun(${item.id})">
             <strong>${esc(item.title)}</strong>
             <div style="font-size:0.76rem;color:var(--muted)">${esc(item.routed_to.join(' + '))} · ${esc(item.created_at.replace('T', ' ').slice(0, 16))}</div>
           </div>
@@ -489,7 +994,9 @@
         if (!res.ok) return;
         const data = await res.json();
         applyRunResult(data);
-        document.getElementById('historyPanel').classList.add('hidden');
+        closePanels();
+        setView('visual');
+        showToast(`Loaded project #${runId}`);
       } catch {}
     }
 
@@ -497,6 +1004,7 @@
       try {
         await fetch('/api/manager/history/' + runId, { method: 'DELETE' });
         await loadHistory();
+        showToast('Removed from history');
       } catch {}
     }
 
@@ -512,15 +1020,15 @@
         if (data.online) {
           if (Array.isArray(data.models) && data.models.length) state.models = data.models;
           dot.style.background = 'var(--ok)';
-          label.textContent = `Local AI Connected (${data.models.length} models)`;
+          label.textContent = `Local AI (${data.models.length} models)`;
         } else {
           dot.style.background = 'var(--warn)';
-          label.textContent = 'Built-in Offline Mode (Ready)';
+          label.textContent = 'Offline Engine Ready';
         }
       } catch {
         state.llmOnline = false;
         dot.style.background = 'var(--warn)';
-        label.textContent = 'Built-in Offline Mode (Ready)';
+        label.textContent = 'Offline Engine Ready';
       }
       renderHelpers();
     }
@@ -557,6 +1065,7 @@
         });
         const data = await res.json();
         if (Array.isArray(data.helpers)) state.helpers = data.helpers;
+        showToast(`Updated ${helper.name}`);
       } catch {}
     }
 
@@ -585,6 +1094,7 @@
         state.helpers.push(helper);
       }
       renderHelpers();
+      showToast(`Added ${name}`);
     }
 
     function applyRunResult(data) {
@@ -607,9 +1117,13 @@
       e.preventDefault();
       const prompt = document.getElementById('askInput').value.trim();
       if (!prompt) return;
+      stopSimulation();
       const btn = document.getElementById('sendBtn');
-      btn.textContent = 'Working...';
+      btn.textContent = 'Running...';
       btn.disabled = true;
+      setProgress(0);
+      const t1 = setTimeout(() => setProgress(1), 120);
+      const t2 = setTimeout(() => setProgress(2), 280);
       try {
         const res = await fetch('/api/manager/run', {
           method: 'POST',
@@ -622,20 +1136,41 @@
           })
         });
         const data = await res.json();
+        setProgress(3);
         applyRunResult(data);
         await loadHistory();
+        setTimeout(() => setProgress(-1), 900);
       } catch (err) {
-        document.getElementById('resultBody').innerHTML = `<div class="mini">Could not reach the studio server: ${esc(err)}</div>`;
+        setProgress(-1);
+        document.getElementById('resultBody').innerHTML = `<div class="mini">Could not reach studio server: ${esc(err)}</div>`;
       } finally {
-        btn.textContent = 'Build It';
+        clearTimeout(t1);
+        clearTimeout(t2);
+        btn.textContent = 'Run Now';
         btn.disabled = false;
       }
+    }
+
+    function switchBoard(boardLabel) {
+      const preset = state.result?.arduino?.preset === 'distance'
+        ? 'ultrasonic distance gate with HC-SR04 and servo'
+        : 'temperature alarm with DHT22 sensor and red LED';
+      runIdea(`Make a ${boardLabel} ${preset}`);
     }
 
     function renderArduinoSvg(a) {
       const isEsp = a.board_id === 'esp32';
       const pwr = isEsp ? '3V3' : '5V';
       const boardLabel = a.board || 'Arduino Uno';
+      const boardBar = `
+        <div class="board-switch">
+          ${['Arduino Uno', 'Arduino Nano', 'ESP32'].map(b => {
+            const active = boardLabel.toLowerCase().includes(b.toLowerCase().split(' ').pop());
+            return `<button class="btn-soft ${active ? 'active' : ''}" onclick="switchBoard('${b}')">${b}</button>`;
+          }).join('')}
+        </div>
+      `;
+
       if (a.preset === 'distance') {
         const open = state.simDist < 20;
         const rot = open ? -70 : 0;
@@ -644,13 +1179,21 @@
         const pwm = isEsp ? 'GPIO13' : 'D6';
         return `
           <div class="sim-bar">
-            <label>Move object closer: <strong>${state.simDist} cm</strong>
-              <input type="range" min="5" max="55" value="${state.simDist}" oninput="state.simDist=Number(this.value);renderResult()" />
-            </label>
-            <strong style="color:${open ? 'var(--ok)' : 'var(--muted)'}">${open ? 'Gate Open (90°)' : 'Gate Closed (0°)'}</strong>
+            <div class="sim-controls">
+              <button class="btn-soft ${state.simPlaying ? 'active' : ''}" onclick="toggleSimulation('distance')">
+                ${state.simPlaying ? 'Pause Auto-Sim' : 'Auto-Simulate'}
+              </button>
+              <label>Distance: <strong>${Math.round(state.simDist)} cm</strong>
+                <input type="range" min="5" max="55" value="${state.simDist}" oninput="stopSimulation();state.simDist=Number(this.value);renderResult()" />
+              </label>
+            </div>
+            <div class="sim-controls">
+              ${boardBar}
+              <strong style="color:${open ? 'var(--ok)' : 'var(--muted)'}">${open ? 'Gate Open (90°)' : 'Gate Closed (0°)'}</strong>
+            </div>
           </div>
           <svg viewBox="0 0 600 216" style="width:100%;height:auto;border:1px solid var(--border);border-radius:14px;background:var(--soft)">
-            <rect x="24" y="26" width="174" height="162" rx="14" fill="var(--card)" stroke="var(--primary)" stroke-width="1.8"/>
+            <rect x="24" y="26" width="174" height="162" rx="14" fill="var(--surface)" stroke="var(--primary)" stroke-width="1.8"/>
             <text x="40" y="56" font-size="14" font-weight="700" fill="var(--fg)">${esc(boardLabel)}</text>
             <text x="150" y="92" font-size="12" fill="var(--muted)">${pwr}</text>
             <text x="148" y="114" font-size="12" fill="var(--muted)">GND</text>
@@ -659,35 +1202,44 @@
             <text x="136" y="176" font-size="11" fill="var(--muted)">${pwm}</text>
             <path d="M 198 88 L 368 60" stroke="#dc2626" stroke-width="2.2" fill="none"/>
             <path d="M 198 110 L 368 80" stroke="#52525b" stroke-width="2.2" fill="none"/>
-            <path d="M 198 132 L 368 98" stroke="#2563eb" stroke-width="2.2" fill="none"/>
-            <path d="M 198 152 L 368 114" stroke="#0d9488" stroke-width="2.2" fill="none"/>
-            <path d="M 198 172 L 368 166" stroke="#d97706" stroke-width="2.2" fill="none"/>
-            <rect x="368" y="34" width="206" height="90" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.5"/>
+            <path class="flow-wire" d="M 198 132 L 368 98" stroke="#2563eb" stroke-width="2.2" fill="none"/>
+            <path class="flow-wire" d="M 198 152 L 368 114" stroke="#0d9488" stroke-width="2.2" fill="none"/>
+            <path class="${open ? 'flow-wire' : ''}" d="M 198 172 L 368 166" stroke="#d97706" stroke-width="${open ? 2.8 : 2.2}" fill="none"/>
+            <rect x="368" y="34" width="206" height="90" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
             <text x="384" y="58" font-size="13" font-weight="700" fill="var(--fg)">Distance Sensor</text>
             <text x="384" y="78" font-size="12" fill="var(--muted)">HC-SR04 (${trig} / ${echo})</text>
-            <text x="384" y="106" font-size="13" font-weight="700" fill="var(--primary)">Distance: ${state.simDist} cm</text>
-            <rect x="368" y="136" width="206" height="60" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.5"/>
+            <text x="384" y="106" font-size="13" font-weight="700" fill="var(--primary)">Distance: ${Math.round(state.simDist)} cm</text>
+            <rect x="368" y="136" width="206" height="60" rx="12" fill="var(--surface)" stroke="${open ? 'var(--ok)' : 'var(--border)'}" stroke-width="1.6"/>
             <text x="384" y="160" font-size="13" font-weight="700" fill="var(--fg)">Servo Motor Gate</text>
             <text x="384" y="180" font-size="12" fill="var(--muted)">${open ? 'Open (90°)' : 'Closed (< 20 cm)'}</text>
-            <g transform="translate(534,166) rotate(${rot})">
+            <g transform="translate(534,166) rotate(${rot})" style="transition:transform 0.18s ease">
               <line x1="0" y1="0" x2="28" y2="0" stroke="var(--primary)" stroke-width="4.5" stroke-linecap="round"/>
               <circle cx="0" cy="0" r="5" fill="var(--fg)"/>
             </g>
           </svg>
         `;
       }
+
       const hot = state.simTemp >= 35;
       const dhtPin = isEsp ? 'GPIO4' : 'D2';
       const ledPin = isEsp ? 'GPIO2' : 'D13';
       return `
         <div class="sim-bar">
-          <label>Test Temperature: <strong>${state.simTemp}°C</strong>
-            <input type="range" min="18" max="50" value="${state.simTemp}" oninput="state.simTemp=Number(this.value);renderResult()" />
-          </label>
-          <strong style="color:${hot ? 'var(--danger)' : 'var(--ok)'}">${hot ? 'Alarm LED ON (Too Hot!)' : 'All Good · LED Off'}</strong>
+          <div class="sim-controls">
+            <button class="btn-soft ${state.simPlaying ? 'active' : ''}" onclick="toggleSimulation('temp_alarm')">
+              ${state.simPlaying ? 'Pause Auto-Sim' : 'Auto-Simulate'}
+            </button>
+            <label>Temperature: <strong>${state.simTemp.toFixed(1)}°C</strong>
+              <input type="range" min="18" max="50" step="0.5" value="${state.simTemp}" oninput="stopSimulation();state.simTemp=Number(this.value);renderResult()" />
+            </label>
+          </div>
+          <div class="sim-controls">
+            ${boardBar}
+            <strong style="color:${hot ? 'var(--danger)' : 'var(--ok)'}">${hot ? 'Alarm LED ON' : 'Normal · LED Off'}</strong>
+          </div>
         </div>
         <svg viewBox="0 0 600 216" style="width:100%;height:auto;border:1px solid var(--border);border-radius:14px;background:var(--soft)">
-          <rect x="24" y="26" width="174" height="162" rx="14" fill="var(--card)" stroke="var(--primary)" stroke-width="1.8"/>
+          <rect x="24" y="26" width="174" height="162" rx="14" fill="var(--surface)" stroke="var(--primary)" stroke-width="1.8"/>
           <text x="40" y="56" font-size="14" font-weight="700" fill="var(--fg)">${esc(boardLabel)}</text>
           <text x="150" y="94" font-size="12" fill="var(--muted)">${pwr}</text>
           <text x="148" y="118" font-size="12" fill="var(--muted)">GND</text>
@@ -695,20 +1247,100 @@
           <text x="138" y="168" font-size="11" fill="var(--muted)">${ledPin}</text>
           <path d="M 198 90 L 368 60" stroke="#dc2626" stroke-width="2.2" fill="none"/>
           <path d="M 198 114 L 368 82" stroke="#52525b" stroke-width="2.2" fill="none"/>
-          <path d="M 198 138 L 368 102" stroke="#2563eb" stroke-width="2.2" fill="none"/>
-          <path d="M 198 164 L 266 164" stroke="#d97706" stroke-width="2.2" fill="none"/>
-          <rect x="266" y="151" width="60" height="26" rx="6" fill="var(--card)" stroke="var(--border)" stroke-width="1.4"/>
+          <path class="flow-wire" d="M 198 138 L 368 102" stroke="#2563eb" stroke-width="2.2" fill="none"/>
+          <path class="${hot ? 'flow-wire' : ''}" d="M 198 164 L 266 164" stroke="#d97706" stroke-width="${hot ? 2.8 : 2.2}" fill="none"/>
+          <rect x="266" y="151" width="60" height="26" rx="6" fill="var(--surface)" stroke="var(--border)" stroke-width="1.4"/>
           <text x="296" y="168" text-anchor="middle" font-size="12" font-weight="600" fill="var(--fg)">220Ω</text>
-          <path d="M 326 164 L 368 164" stroke="#d97706" stroke-width="2.2" fill="none"/>
-          <rect x="368" y="34" width="206" height="84" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.5"/>
+          <path class="${hot ? 'flow-wire' : ''}" d="M 326 164 L 368 164" stroke="#d97706" stroke-width="${hot ? 2.8 : 2.2}" fill="none"/>
+          <rect x="368" y="34" width="206" height="84" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
           <text x="384" y="58" font-size="13" font-weight="700" fill="var(--fg)">Temp Sensor (DHT22)</text>
           <text x="384" y="78" font-size="12" fill="var(--muted)">Connected to ${dhtPin}</text>
           <text x="384" y="104" font-size="13" font-weight="700" fill="var(--primary)">Reading: ${state.simTemp.toFixed(1)} °C</text>
-          <rect x="368" y="132" width="206" height="62" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.5"/>
+          <rect x="368" y="132" width="206" height="62" rx="12" fill="var(--surface)" stroke="${hot ? 'var(--danger)' : 'var(--border)'}" stroke-width="1.6"/>
           <text x="384" y="157" font-size="13" font-weight="700" fill="var(--fg)">Warning Red LED</text>
-          <text x="384" y="177" font-size="12" fill="var(--muted)">Turns on at 35°C</text>
+          <text x="384" y="177" font-size="12" fill="var(--muted)">Triggers at 35°C</text>
           <circle cx="536" cy="163" r="14" fill="${hot ? '#ef4444' : '#71717a'}" fill-opacity="${hot ? '0.92' : '0.22'}" stroke="${hot ? '#dc2626' : 'var(--border)'}" stroke-width="2"/>
         </svg>
+      `;
+    }
+
+    function renderDiagramView() {
+      const data = state.diagramData;
+      if (!data) {
+        return `<div class="mini" style="color:var(--muted)">Loading application block diagram...</div>`;
+      }
+      const diag = data.diagram || {};
+      const nodes = diag.nodes || [];
+      const edges = diag.edges || [];
+      const selected = nodes.find(n => n.id === state.selectedNodeId) || nodes[0];
+      const outgoing = selected ? edges.filter(e => e.source === selected.id).map(e => e.target) : [];
+      const incoming = selected ? edges.filter(e => e.target === selected.id).map(e => e.source) : [];
+
+      let mainContent = '';
+      if (state.diagramMode === 'svg') {
+        mainContent = renderInteractiveDiagramSvg(diag);
+      } else if (state.diagramMode === 'mermaid') {
+        mainContent = `<pre>${esc(data.mermaid || '')}</pre>`;
+      } else {
+        mainContent = `<pre>${esc(data.ascii || '')}</pre>`;
+      }
+
+      const inspector = selected ? `
+        <div class="inspector-bar">
+          <div style="display:flex;flex-direction:column;gap:3px">
+            <strong>${esc(selected.label)} <span style="color:var(--primary);font-weight:600">(${esc(selected.primary_language)})</span></strong>
+            <span style="color:var(--muted)">${selected.file_count} files · ${selected.symbol_count} symbols · Path: <code>${esc(selected.path_prefix)}</code></span>
+            <span style="color:var(--muted)">Key symbols: <code>${esc((selected.key_symbols || []).join(', ') || 'none')}</code></span>
+            <span style="color:var(--muted)">Depends on: <strong>${esc(outgoing.join(', ') || 'none')}</strong> · Used by: <strong>${esc(incoming.join(', ') || 'none')}</strong></span>
+          </div>
+          <button class="btn-soft" onclick="searchFromNode('${esc(selected.label)}')">Search in Block →</button>
+        </div>
+      ` : '';
+
+      return `
+        <div class="sim-bar">
+          <div class="sim-controls">
+            <strong>${esc(diag.app_name || 'Application')}</strong>
+            <span style="color:var(--muted)">${nodes.length} blocks · ${edges.length} dependencies · Click or hover any block</span>
+          </div>
+          <div class="sim-controls">
+            <button class="btn-soft ${state.diagramMode === 'svg' ? 'active' : ''}" onclick="setDiagramMode('svg')">Interactive SVG</button>
+            <button class="btn-soft ${state.diagramMode === 'mermaid' ? 'active' : ''}" onclick="setDiagramMode('mermaid')">Mermaid</button>
+            <button class="btn-soft ${state.diagramMode === 'ascii' ? 'active' : ''}" onclick="setDiagramMode('ascii')">ASCII</button>
+            <button class="btn-soft" onclick="copyMermaid()">Copy Mermaid</button>
+            ${state.diagramMode === 'svg' ? `<button class="btn-soft" onclick="downloadDiagramSvg()">Save SVG</button>` : ''}
+            <button class="btn-soft" onclick="loadDiagram(true).then(() => { renderResult(); showToast('Diagram refreshed'); })">Refresh</button>
+          </div>
+        </div>
+        ${mainContent}
+        ${inspector}
+      `;
+    }
+
+    function renderLiveSearchView() {
+      const hitsHtml = state.liveHits.length
+        ? state.liveHits.map(h => `
+            <div class="mini" style="display:flex;flex-direction:column;gap:4px">
+              <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                <strong style="font-family:var(--mono)">${esc(h.path)}</strong>
+                <span style="color:var(--primary);font-weight:600">${esc(h.language)} · score ${h.score}</span>
+              </div>
+              ${h.matched_symbols?.length ? `<div style="font-size:0.78rem;color:var(--muted)">Symbols: ${esc(h.matched_symbols.join(', '))}</div>` : ''}
+              ${h.snippet ? `<div style="font-family:var(--mono);font-size:0.76rem;color:var(--muted)">${esc(h.snippet)}</div>` : ''}
+            </div>
+          `).join('')
+        : `<div class="mini" style="color:var(--muted)">Type any symbol, file name, or concept (e.g. <code>BlockDiagram</code>, <code>Agent</code>, <code>Arduino</code>) to search instantly.</div>`;
+
+      return `
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <input id="liveSearchBox" class="small-input" style="flex:1;min-width:220px;padding:10px 14px;font-size:0.9rem"
+                 value="${esc(state.liveQuery)}"
+                 placeholder="Instant BM25 + symbol search across the workspace..."
+                 oninput="onSearchInput(this.value)" />
+          <button class="btn-soft" onclick="refreshLiveReview()">Scan Git Diff Safety</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">${hitsHtml}</div>
+        ${state.liveReview ? `<div style="display:flex;flex-direction:column;gap:6px"><strong>Live Git Diff Review</strong><pre>${esc(state.liveReview)}</pre></div>` : ''}
       `;
     }
 
@@ -719,9 +1351,26 @@
       const wokwiBtn = document.getElementById('wokwiBtn');
       const bomBtn = document.getElementById('bomBtn');
 
+      if (state.view === 'diagram') {
+        [copyBtn, dlBtn, wokwiBtn, bomBtn].forEach(b => b.classList.add('hidden'));
+        body.innerHTML = renderDiagramView();
+        return;
+      }
+
+      if (state.view === 'search') {
+        [copyBtn, dlBtn, wokwiBtn, bomBtn].forEach(b => b.classList.add('hidden'));
+        body.innerHTML = renderLiveSearchView();
+        const box = document.getElementById('liveSearchBox');
+        if (box && document.activeElement !== box) {
+          box.focus();
+          box.setSelectionRange(box.value.length, box.value.length);
+        }
+        return;
+      }
+
       if (!state.result) {
         [copyBtn, dlBtn, wokwiBtn, bomBtn].forEach(b => b.classList.add('hidden'));
-        body.innerHTML = `<div style="color:var(--muted);font-size:0.9rem">Pick one of the starter ideas above or type your own request to see an interactive preview, wiring checklist, and ready-to-use code.</div>`;
+        body.innerHTML = `<div style="color:var(--muted);font-size:0.9rem">Pick a quick action above or type a request to start.</div>`;
         return;
       }
 
@@ -755,10 +1404,13 @@
         if (coding) {
           html += `
             <div style="display:flex;flex-direction:column;gap:10px">
-              <strong style="font-size:1rem">Code Helper · ${coding.stats.files_indexed} files checked</strong>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                <strong style="font-size:1rem">Code Helper · ${coding.stats.files_indexed} files indexed</strong>
+                <button class="btn-soft" onclick="openDiagramTab()">Open Interactive Block Diagram →</button>
+              </div>
               ${coding.answer ? `<div class="mini">${esc(coding.answer)}</div>` : ''}
-              ${coding.hits.slice(0, 4).map(h => `
-                <div class="mini" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+              ${coding.hits.slice(0, 5).map(h => `
+                <div class="mini clickable" onclick="searchFromNode('${esc((h.matched_symbols || [])[0] || h.path.split('/').pop())}')" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
                   <span style="font-family:var(--mono)">${esc(h.path)}</span>
                   <span style="color:var(--primary);font-weight:600">${esc((h.matched_symbols || []).join(', ') || h.language)}</span>
                 </div>`).join('')}
@@ -809,15 +1461,14 @@
       const txt = state.result?.arduino?.sketch || state.result?.coding?.repo_map || '';
       if (txt && navigator.clipboard) {
         navigator.clipboard.writeText(txt);
-        const btn = document.getElementById('copyBtn');
-        btn.textContent = 'Copied!';
-        setTimeout(() => { btn.textContent = 'Copy Code'; }, 1200);
+        showToast('Copied to clipboard');
       }
     }
 
     function exportCurrent(fmt) {
       if (state.result?.run_id) {
         window.location.href = `/api/manager/history/${state.result.run_id}/export?fmt=${encodeURIComponent(fmt)}`;
+        showToast(`Exporting ${fmt.toUpperCase()}...`);
         return;
       }
       const sketch = state.result?.arduino?.sketch;
@@ -831,6 +1482,7 @@
     }
 
     async function boot() {
+      initTheme();
       try {
         const res = await fetch('/api/health');
         const data = await res.json();
@@ -845,8 +1497,7 @@
         const hData = await hRes.json();
         if (Array.isArray(hData.helpers)) state.helpers = hData.helpers;
       } catch {}
-      await probeModels(state.baseUrl);
-      await loadHistory();
+      await Promise.all([probeModels(state.baseUrl), loadHistory(), loadDiagram()]);
       if (state.history.length > 0) {
         await openHistoryRun(state.history[0].id);
       } else {
