@@ -189,6 +189,26 @@ class TestToolResult(BaseModel):
     output: str
 
 
+class OrderMethodRequest(BaseModel):
+    """Single plain-English order to generate a complete function automatically."""
+
+    order: str
+    mode: Literal["auto", "project_method", "nanoai_tool"] = "auto"
+    language: Literal["auto", "python", "typescript", "go", "rust", "cpp", "arduino"] = "auto"
+    target_file: str | None = None
+    model: str | None = None
+    base_url: str | None = None
+
+
+class OrderMethodResult(BaseModel):
+    """Complete function + inferred spec returned for a plain-English order."""
+
+    order: str
+    inferred_request: MethodRequest
+    generated: GeneratedMethod
+    sample_arguments: dict[str, Any] = Field(default_factory=dict)
+
+
 def _validate_identifier(name: str, label: str = "Method name") -> str:
     cleaned = name.strip()
     if not _IDENT_RE.match(cleaned):
@@ -305,6 +325,75 @@ def _infer_python_body(req: MethodRequest) -> tuple[str, str]:
     if "email" in combined and any(k in combined for k in ("valid", "check")):
         body = f'return bool(re.match(r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", str({first}).strip()))'
         test_call = f'{req.name}("dev@nanoai.org") is True'
+        return body, test_call
+
+    if "phone" in combined and any(k in combined for k in ("valid", "check")):
+        body = (
+            f'digits = re.sub(r"[\\s\\-()+]+", "", str({first}).strip())\n'
+            'return bool(re.match(r"^(?:20)?0?1[0125]\\d{8}$|^\\d{10,15}$", digits))'
+        )
+        test_call = f'{req.name}("+20 101 234 5678") is True'
+        return body, test_call
+
+    if any(k in combined for k in ("vat", "tax")) and second:
+        body = (
+            f"if {second} < 0:\n"
+            '    raise ValueError("Tax rate cannot be negative.")\n'
+            f"return round(float({first}) * (1.0 + float({second}) / 100.0), 2)"
+        )
+        test_call = f"{req.name}(100.0, 14.0) == 114.0"
+        return body, test_call
+
+    if "password" in combined and any(
+        k in combined for k in ("strong", "strength", "valid", "check")
+    ):
+        body = (
+            f"pwd = str({first})\n"
+            "return (\n"
+            "    len(pwd) >= 8\n"
+            '    and bool(re.search(r"[A-Z]", pwd))\n'
+            '    and bool(re.search(r"[a-z]", pwd))\n'
+            '    and bool(re.search(r"\\d", pwd))\n'
+            ")"
+        )
+        test_call = f'{req.name}("NanoAi2027") is True'
+        return body, test_call
+
+    if "palindrome" in combined:
+        body = (
+            f'cleaned = re.sub(r"[^a-z0-9]", "", str({first}).lower())\n'
+            "return cleaned == cleaned[::-1]"
+        )
+        test_call = f'{req.name}("Racecar") is True'
+        return body, test_call
+
+    if "reverse" in combined:
+        body = f"return str({first})[::-1]"
+        test_call = f'{req.name}("nanoAi") == "iAonan"'
+        return body, test_call
+
+    if "factorial" in combined:
+        body = (
+            f"n_val = int({first})\n"
+            'if n_val < 0:\n    raise ValueError("n must be non-negative.")\n'
+            "result = 1\n"
+            "for i in range(2, n_val + 1):\n"
+            "    result *= i\n"
+            "return result"
+        )
+        test_call = f"{req.name}(5) == 120"
+        return body, test_call
+
+    if "fibonacci" in combined or "fib" in name_low:
+        body = (
+            f"n_val = int({first})\n"
+            'if n_val < 0:\n    raise ValueError("n must be non-negative.")\n'
+            "a, b = 0, 1\n"
+            "for _ in range(n_val):\n"
+            "    a, b = b, a + b\n"
+            "return a"
+        )
+        test_call = f"{req.name}(7) == 13"
         return body, test_call
 
     if any(k in combined for k in ("sum", "add", "total")) and second:
@@ -695,6 +784,17 @@ class MethodBuilder:
         )
         return TestToolResult(name=req.name, ok=res.ok, output=res.output)
 
+    def from_order(self, req: OrderMethodRequest) -> OrderMethodResult:
+        """Turn a single plain-English order into an inferred spec and generated function."""
+        inferred, sample_args = parse_order_to_method_request(req)
+        generated = self.generate(inferred)
+        return OrderMethodResult(
+            order=req.order,
+            inferred_request=inferred,
+            generated=generated,
+            sample_arguments=sample_args,
+        )
+
     def delete_custom_tool(self, name: str) -> bool:
         removed = self._custom_tools.pop(name, None) is not None
         self.tool_registry._tools.pop(name, None)
@@ -704,6 +804,216 @@ class MethodBuilder:
                 p.unlink()
                 removed = True
         return removed
+
+
+_ORDER_STOPWORDS = {
+    "a",
+    "an",
+    "the",
+    "to",
+    "for",
+    "of",
+    "in",
+    "on",
+    "with",
+    "and",
+    "or",
+    "that",
+    "make",
+    "create",
+    "build",
+    "write",
+    "generate",
+    "get",
+    "give",
+    "me",
+    "function",
+    "method",
+    "tool",
+    "nanoai",
+    "python",
+    "typescript",
+    "javascript",
+    "golang",
+    "go",
+    "rust",
+    "cpp",
+    "arduino",
+}
+
+
+def _infer_language_from_order(order: str, requested: str) -> MethodLanguage:
+    if requested != "auto":
+        return cast(MethodLanguage, requested)
+    low = order.lower()
+    if any(k in low for k in ("typescript", " ts ", "javascript")):
+        return "typescript"
+    if re.search(r"\b(golang|go)\b", low):
+        return "go"
+    if re.search(r"\brust\b", low):
+        return "rust"
+    if any(k in low for k in ("arduino", ".ino", "esp32")):
+        return "arduino"
+    if "c++" in low or re.search(r"\bcpp\b", low):
+        return "cpp"
+    return "python"
+
+
+def _infer_name_from_order(order: str, fallback: str) -> str:
+    explicit = re.search(r"\b(?:named|called)\s+([A-Za-z_][A-Za-z0-9_]*)", order, flags=re.I)
+    if explicit:
+        return explicit.group(1)
+    words = [
+        w
+        for w in re.findall(r"[a-zA-Z]+", order.lower())
+        if w not in _ORDER_STOPWORDS and len(w) >= 2
+    ]
+    if not words:
+        return fallback
+    return "_".join(words[:3])
+
+
+def parse_order_to_method_request(
+    req: OrderMethodRequest,
+) -> tuple[MethodRequest, dict[str, Any]]:
+    """Infer a typed MethodRequest and sample test arguments from a plain-English order."""
+    order = req.order.strip()
+    if not order:
+        raise ValueError("Order cannot be empty.")
+
+    low = order.lower()
+    mode: MethodMode
+    if req.mode != "auto":
+        mode = req.mode
+    elif re.search(r"\b@?tool\b", low):
+        mode = "nanoai_tool"
+    else:
+        mode = "project_method"
+
+    lang: MethodLanguage = (
+        "python" if mode == "nanoai_tool" else _infer_language_from_order(order, req.language)
+    )
+
+    name = _infer_name_from_order(order, "run_task")
+    params: list[ParamSpec] = [ParamSpec(name="value", type="str")]
+    return_type = "str"
+    sample_args: dict[str, Any] = {"value": "sample"}
+
+    if "discount" in low:
+        name = _infer_name_from_order(order, "calculate_discount")
+        if name == "discount":
+            name = "calculate_discount"
+        params = [
+            ParamSpec(name="price", type="float"),
+            ParamSpec(name="percent", type="float", default="10.0"),
+        ]
+        return_type = "float"
+        sample_args = {"price": 100.0, "percent": 20.0}
+    elif any(k in low for k in ("vat", "tax")):
+        name = "calculate_with_tax" if "named" not in low and "called" not in low else name
+        rate_match = re.search(r"(\d+(?:\.\d+)?)\s*%", order)
+        default_rate = rate_match.group(1) if rate_match else "14.0"
+        params = [
+            ParamSpec(name="amount", type="float"),
+            ParamSpec(name="tax_percent", type="float", default=default_rate),
+        ]
+        return_type = "float"
+        sample_args = {"amount": 100.0, "tax_percent": float(default_rate)}
+    elif "celsius" in low or "fahrenheit" in low:
+        name = "celsius_to_fahrenheit" if "named" not in low and "called" not in low else name
+        params = [ParamSpec(name="celsius", type="float")]
+        return_type = "float"
+        sample_args = {"celsius": 25.0}
+    elif "slug" in low:
+        name = "slugify_text" if "named" not in low and "called" not in low else name
+        params = [ParamSpec(name="text", type="str")]
+        return_type = "str"
+        sample_args = {"text": "Hello nanoAi World!"}
+    elif "email" in low and any(k in low for k in ("valid", "check")):
+        name = "validate_email" if "named" not in low and "called" not in low else name
+        params = [ParamSpec(name="email", type="str")]
+        return_type = "bool"
+        sample_args = {"email": "dev@nanoai.org"}
+    elif "phone" in low and any(k in low for k in ("valid", "check")):
+        name = "validate_phone" if "named" not in low and "called" not in low else name
+        params = [ParamSpec(name="phone", type="str")]
+        return_type = "bool"
+        sample_args = {"phone": "+20 101 234 5678"}
+    elif "password" in low:
+        name = "is_strong_password" if "named" not in low and "called" not in low else name
+        params = [ParamSpec(name="password", type="str")]
+        return_type = "bool"
+        sample_args = {"password": "NanoAi2027"}
+    elif any(k in low for k in ("dedupe", "unique", "duplicate")):
+        name = "dedupe_items" if "named" not in low and "called" not in low else name
+        params = [ParamSpec(name="items", type="list[str]")]
+        return_type = "list[str]"
+        sample_args = {"items": ["a", "b", "a", "c"]}
+    elif "word" in low and any(k in low for k in ("count", "stat")):
+        name = "word_stats" if "named" not in low and "called" not in low else name
+        params = [ParamSpec(name="text", type="str")]
+        return_type = "dict[str, int]"
+        sample_args = {"text": "nanoAi makes coding fast"}
+    elif "palindrome" in low:
+        name = "is_palindrome" if "named" not in low and "called" not in low else name
+        params = [ParamSpec(name="text", type="str")]
+        return_type = "bool"
+        sample_args = {"text": "Racecar"}
+    elif "reverse" in low:
+        name = "reverse_text" if "named" not in low and "called" not in low else name
+        params = [ParamSpec(name="text", type="str")]
+        return_type = "str"
+        sample_args = {"text": "nanoAi"}
+    elif "factorial" in low:
+        name = "factorial" if "named" not in low and "called" not in low else name
+        params = [ParamSpec(name="n", type="int")]
+        return_type = "int"
+        sample_args = {"n": 5}
+    elif "fibonacci" in low:
+        name = "fibonacci" if "named" not in low and "called" not in low else name
+        params = [ParamSpec(name="n", type="int")]
+        return_type = "int"
+        sample_args = {"n": 7}
+    elif "average" in low or "mean" in low:
+        name = "calculate_average" if "named" not in low and "called" not in low else name
+        params = [ParamSpec(name="numbers", type="list[float]")]
+        return_type = "float"
+        sample_args = {"numbers": [10.0, 20.0, 30.0]}
+    elif any(k in low for k in ("sum", "add", "total")):
+        name = "add_numbers" if "named" not in low and "called" not in low else name
+        params = [ParamSpec(name="a", type="float"), ParamSpec(name="b", type="float")]
+        return_type = "float"
+        sample_args = {"a": 12.0, "b": 8.0}
+
+    if lang == "typescript":
+        type_map = {"float": "number", "int": "number", "str": "string", "bool": "boolean"}
+        params = [ParamSpec(name=p.name, type=type_map.get(p.type, "string")) for p in params]
+        return_type = type_map.get(return_type, "string")
+
+    default_ext = {
+        "python": "py",
+        "typescript": "ts",
+        "go": "go",
+        "rust": "rs",
+        "cpp": "cpp",
+        "arduino": "ino",
+    }[lang]
+    target_file = req.target_file or (
+        None if mode == "nanoai_tool" else f"generated/{name}.{default_ext}"
+    )
+
+    method_req = MethodRequest(
+        mode=mode,
+        name=name,
+        description=order,
+        language=lang,
+        params=params,
+        return_type=return_type,
+        target_file=target_file,
+        model=req.model,
+        base_url=req.base_url,
+    )
+    return method_req, sample_args
 
 
 def _insert_into_python_class(source: str, class_name: str, method_code: str) -> str:

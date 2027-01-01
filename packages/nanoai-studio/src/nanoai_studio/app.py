@@ -32,6 +32,7 @@ from nanoai_studio.method_builder import (
     ApplyMethodRequest,
     MethodBuilder,
     MethodRequest,
+    OrderMethodRequest,
     RegisterToolRequest,
     TestToolRequest,
 )
@@ -254,6 +255,13 @@ def create_app(
         raise HTTPException(
             status_code=400, detail="Unsupported export format; use wokwi, bom, or ino"
         )
+
+    @app.post("/api/methods/from-order")
+    def generate_method_from_order(req: OrderMethodRequest) -> dict[str, Any]:
+        try:
+            return method_builder.from_order(req).model_dump()
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.post("/api/methods/generate")
     def generate_method(req: MethodRequest) -> dict[str, Any]:

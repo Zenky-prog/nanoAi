@@ -612,6 +612,8 @@
       toolTestArgs: {},
       toolTestOut: {},
       mb: {
+        order: 'Create a function to calculate 14% VAT on a price',
+        showAdvanced: false,
         mode: 'project_method',
         name: 'calculate_discount',
         language: 'python',
@@ -1150,6 +1152,17 @@
       e.preventDefault();
       const prompt = document.getElementById('askInput').value.trim();
       if (!prompt) return;
+      const isFunctionOrder =
+        state.mode !== 'arduino' &&
+        /\b(function|method|@?tool)\b/i.test(prompt) &&
+        /\b(make|create|build|write|generate|get|give)\b/i.test(prompt) &&
+        !/\b(arduino|esp32|dht22|servo|ultrasonic)\b/i.test(prompt);
+      if (isFunctionOrder) {
+        state.mb.order = prompt;
+        await setView('methods');
+        await runMethodOrder(prompt);
+        return;
+      }
       stopSimulation();
       const btn = document.getElementById('sendBtn');
       btn.textContent = 'Running...';
@@ -1645,6 +1658,62 @@
       renderResult();
     }
 
+    async function runMethodOrder(customOrder) {
+      const mb = state.mb;
+      const orderText = (typeof customOrder === 'string' ? customOrder : mb.order || '').trim();
+      if (!orderText) {
+        mb.error = 'Type an order describing the function you want.';
+        renderResult();
+        return;
+      }
+      mb.order = orderText;
+      mb.busy = true;
+      mb.error = '';
+      mb.applyDiff = '';
+      renderResult();
+      try {
+        const res = await fetch('/api/methods/from-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            order: orderText,
+            mode: 'auto',
+            language: 'auto',
+            model: state.llmOnline ? null : 'offline-engine',
+            base_url: state.baseUrl
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          mb.error = data.detail || 'Could not generate function from order.';
+        } else {
+          const inf = data.inferred_request;
+          mb.mode = inf.mode;
+          mb.name = inf.name;
+          mb.language = inf.language;
+          mb.return_type = inf.return_type;
+          mb.description = inf.description;
+          mb.target_file = inf.target_file || `generated/${inf.name}.py`;
+          mb.params = (inf.params || []).map(p => ({
+            name: p.name,
+            type: p.type,
+            default: p.default || ''
+          }));
+          mb.generated = data.generated;
+          mb.editedCode = data.generated.code || '';
+          if (data.sample_arguments) {
+            state.toolTestArgs[inf.name] = JSON.stringify(data.sample_arguments);
+          }
+          showToast(`Ready: ${inf.name}() (${inf.language})`);
+        }
+      } catch (err) {
+        mb.error = String(err);
+      } finally {
+        mb.busy = false;
+        renderResult();
+      }
+    }
+
     function renderMethodBuilderView() {
       const mb = state.mb;
       const isTool = mb.mode === 'nanoai_tool';
@@ -1661,7 +1730,7 @@
       const genHtml = gen ? `
         <div class="mini" style="display:flex;flex-direction:column;gap:10px">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-            <strong>Generated ${isTool ? '@tool' : 'Method'}: <code>${esc(gen.name)}</code> (${esc(gen.language)})</strong>
+            <strong>Function Ready: <code>${esc(gen.name)}()</code> · ${esc(gen.language)}</strong>
             <span style="font-size:0.78rem;color:${gen.validation_ok ? 'var(--ok)' : 'var(--danger)'};font-weight:600">
               ${gen.validation_ok ? '✓' : '✕'} ${esc((gen.validation_notes || [])[0] || '')}
             </span>
@@ -1669,10 +1738,11 @@
           <textarea style="width:100%;min-height:150px;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--fg);font-family:var(--mono);font-size:0.8rem;line-height:1.5"
                     oninput="state.mb.editedCode=this.value">${esc(mb.editedCode)}</textarea>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn-soft" type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(state.mb.editedCode);showToast('Method code copied')">Copy Method</button>
-            ${isTool
+            <button class="btn-soft" type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(state.mb.editedCode);showToast('Function copied')">Copy Function</button>
+            ${gen.language === 'python'
               ? `<button class="btn" style="padding:8px 16px;font-size:0.82rem" type="button" onclick="registerMethodAsTool()">Register as Live @tool</button>`
-              : `<button class="btn" style="padding:8px 16px;font-size:0.82rem" type="button" onclick="applyMethodToFile()">Insert into ${esc(mb.target_file || 'file')}</button>`}
+              : ''}
+            <button class="btn-soft active" type="button" onclick="applyMethodToFile()">Insert into ${esc(mb.target_file || 'generated/' + gen.name + '.py')}</button>
           </div>
           ${gen.test_code ? `<div><strong style="font-size:0.82rem">Generated Unit Test</strong><pre style="margin-top:6px">${esc(gen.test_code)}</pre></div>` : ''}
           ${mb.applyDiff ? `<div><strong style="font-size:0.82rem;color:var(--ok)">Applied File Diff</strong><pre style="margin-top:6px">${esc(mb.applyDiff)}</pre></div>` : ''}
@@ -1699,27 +1769,45 @@
                 ${out ? `<div style="font-family:var(--mono);font-size:0.78rem;color:${out.ok ? 'var(--ok)' : 'var(--danger)'}">${out.ok ? 'Result: ' : 'Error: '}${esc(out.output)}</div>` : ''}
               </div>`;
           }).join('')
-        : `<div class="mini" style="color:var(--muted)">No custom @tools registered yet. Switch to <strong>New nanoAi @tool</strong>, generate a function, and click <strong>Register as Live @tool</strong> — it becomes immediately callable here and via MCP!</div>`;
+        : `<div class="mini" style="color:var(--muted)">No custom @tools registered yet. Give an order above and click <strong>Register as Live @tool</strong> to run and test it live here and via MCP!</div>`;
 
       return `
-        <div class="sim-bar">
-          <div class="sim-controls">
-            <button class="btn-soft ${!isTool ? 'active' : ''}" onclick="setMbMode('project_method')">Project Method (Multi-Lang)</button>
-            <button class="btn-soft ${isTool ? 'active' : ''}" onclick="setMbMode('nanoai_tool')">New nanoAi @tool (Callable)</button>
+        <div class="mini" style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <strong>Give an Order → Get Function</strong>
+            <button class="btn-soft" type="button" onclick="state.mb.showAdvanced=!state.mb.showAdvanced;renderResult()">
+              ${mb.showAdvanced ? 'Hide Signature Editor' : 'Customize Signature & Params'}
+            </button>
           </div>
-          <div class="sim-controls">
-            <span style="font-size:0.78rem;color:var(--muted)">Presets:</span>
-            <button class="idea" onclick="applyMethodPreset('discount')">calculate_discount</button>
-            <button class="idea" onclick="applyMethodPreset('slugify')">slugify @tool</button>
-            <button class="idea" onclick="applyMethodPreset('celsius')">celsius @tool</button>
-            <button class="idea" onclick="applyMethodPreset('word_stats')">word_stats @tool</button>
-            <button class="idea" onclick="applyMethodPreset('ts_price')">TS formatPrice</button>
+          <form class="ask-row" onsubmit="event.preventDefault();runMethodOrder()">
+            <input id="mbOrderInput" type="text" value="${esc(mb.order)}"
+                   placeholder="Example: Create a function to calculate 14% VAT, or Make a tool to validate phone numbers..."
+                   oninput="state.mb.order=this.value" />
+            <button class="btn" type="submit" ${mb.busy ? 'disabled' : ''}>${mb.busy ? 'Building...' : 'Get Function'}</button>
+          </form>
+          <div class="ideas" style="margin-top:0">
+            <span>Try an order:</span>
+            <button class="idea" type="button" onclick="runMethodOrder('Create a function to calculate 14% VAT on an amount')">14% VAT</button>
+            <button class="idea" type="button" onclick="runMethodOrder('Create a function to validate an Egyptian phone number')">Validate Phone</button>
+            <button class="idea" type="button" onclick="runMethodOrder('Make a tool to check password strength')">Password Check @tool</button>
+            <button class="idea" type="button" onclick="runMethodOrder('Make a tool to convert text into a URL slug')">Slugify @tool</button>
+            <button class="idea" type="button" onclick="runMethodOrder('Create a function to compute fibonacci number')">Fibonacci</button>
+            <button class="idea" type="button" onclick="runMethodOrder('Create a TypeScript function to validate email')">TS Email Check</button>
           </div>
+          ${mb.error ? `<div style="color:var(--danger);font-size:0.8rem;font-weight:600">${esc(mb.error)}</div>` : ''}
         </div>
 
-        <div class="grid-2">
+        ${genHtml}
+
+        ${mb.showAdvanced ? `
           <div class="mini" style="display:flex;flex-direction:column;gap:10px">
-            <strong>1. Method Specification</strong>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <strong>Custom Signature &amp; Target File</strong>
+              <div class="sim-controls">
+                <button class="btn-soft ${!isTool ? 'active' : ''}" type="button" onclick="setMbMode('project_method')">Project Method</button>
+                <button class="btn-soft ${isTool ? 'active' : ''}" type="button" onclick="setMbMode('nanoai_tool')">nanoAi @tool</button>
+              </div>
+            </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <input class="small-input" style="flex:1;min-width:150px" placeholder="method_name" value="${esc(mb.name)}" oninput="state.mb.name=this.value" />
               <select ${isTool ? 'disabled' : ''} onchange="state.mb.language=this.value">
@@ -1732,7 +1820,7 @@
                 <input class="small-input" style="flex:1;min-width:150px" placeholder="Target file (e.g. src/utils.py)" value="${esc(mb.target_file)}" oninput="state.mb.target_file=this.value" />
                 <input class="small-input" style="width:160px" placeholder="Class name (optional)" value="${esc(mb.class_name)}" oninput="state.mb.class_name=this.value" />
               </div>` : ''}
-            <textarea style="width:100%;min-height:66px;padding:9px 11px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--fg);font-family:var(--sans);font-size:0.84rem"
+            <textarea style="width:100%;min-height:60px;padding:9px 11px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--fg);font-family:var(--sans);font-size:0.84rem"
                       placeholder="Describe what this method should do..."
                       oninput="state.mb.description=this.value">${esc(mb.description)}</textarea>
             <div style="display:flex;justify-content:space-between;align-items:center">
@@ -1740,18 +1828,16 @@
               <button class="btn-soft" type="button" onclick="addMbParam()">+ Add Param</button>
             </div>
             <div style="display:flex;flex-direction:column;gap:6px">${paramsRows}</div>
-            ${mb.error ? `<div style="color:var(--danger);font-size:0.8rem;font-weight:600">${esc(mb.error)}</div>` : ''}
             <button class="btn" type="button" ${mb.busy ? 'disabled' : ''} onclick="generateMethodNow()">
-              ${mb.busy ? 'Generating...' : (isTool ? 'Generate Safe @tool' : 'Generate Method & Test')}
+              ${mb.busy ? 'Generating...' : 'Regenerate with Custom Signature'}
             </button>
           </div>
+        ` : ''}
 
-          <div style="display:flex;flex-direction:column;gap:10px">
-            <strong>2. Active Custom @tools (${state.customTools.length})</strong>
-            ${toolsHtml}
-          </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <strong>Active Custom @tools (${state.customTools.length})</strong>
+          ${toolsHtml}
         </div>
-        ${genHtml}
       `;
     }
 

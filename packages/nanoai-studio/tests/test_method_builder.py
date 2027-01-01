@@ -9,6 +9,7 @@ from nanoai_studio import (
     ApplyMethodRequest,
     MethodBuilder,
     MethodRequest,
+    OrderMethodRequest,
     ParamSpec,
     RegisterToolRequest,
     TestToolRequest,
@@ -143,3 +144,47 @@ def test_custom_tool_ast_safety_registration_persistence_and_execution(tmp_path:
 
     assert reloaded.delete_custom_tool("slugify_text") is True
     assert reloaded.list_custom_tools() == []
+
+
+def test_from_order_generates_working_functions(tmp_path: Path) -> None:
+    builder = MethodBuilder(tmp_path, tool_registry=ToolRegistry())
+
+    vat_res = builder.from_order(
+        OrderMethodRequest(
+            order="Create a function to calculate 14% VAT on a price",
+            model="offline-engine",
+        )
+    )
+    assert vat_res.inferred_request.name == "calculate_with_tax"
+    assert vat_res.generated.validation_ok is True
+    assert "14" in vat_res.generated.code
+
+    phone_res = builder.from_order(
+        OrderMethodRequest(
+            order="Make a tool to validate an Egyptian phone number",
+            model="offline-engine",
+        )
+    )
+    assert phone_res.inferred_request.mode == "nanoai_tool"
+    assert phone_res.inferred_request.name == "validate_phone"
+    builder.register_custom_tool(
+        RegisterToolRequest(
+            name=phone_res.inferred_request.name,
+            description=phone_res.order,
+            code=phone_res.generated.code,
+        )
+    )
+    run_ok = builder.test_custom_tool(
+        TestToolRequest(name="validate_phone", arguments=phone_res.sample_arguments)
+    )
+    assert run_ok.ok is True
+    assert run_ok.output == "true"
+
+    ts_res = builder.from_order(
+        OrderMethodRequest(
+            order="Create a TypeScript function to validate email",
+            model="offline-engine",
+        )
+    )
+    assert ts_res.inferred_request.language == "typescript"
+    assert "export function validate_email" in ts_res.generated.code

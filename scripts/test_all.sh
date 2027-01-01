@@ -118,6 +118,14 @@ with tempfile.TemporaryDirectory() as tmpdir:
         },
     )
     assert gen.status_code == 200 and gen.json().get("validation_ok"), "POST /api/methods/generate failed"
+
+    order_gen = client.post(
+        "/api/methods/from-order",
+        json={"order": "Create a function to calculate 14% VAT on a price", "model": "offline-engine"},
+    )
+    assert order_gen.status_code == 200 and order_gen.json().get("generated", {}).get("validation_ok"), (
+        "POST /api/methods/from-order failed"
+    )
 print("Studio OK: all HTTP, Master Manager, Method Builder, Arduino DRC, History, Export & MCP endpoints returned 200.")
 PY
 
