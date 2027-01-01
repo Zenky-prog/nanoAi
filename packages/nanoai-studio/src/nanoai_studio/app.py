@@ -28,6 +28,13 @@ from nanoai_studio.manager import (
     probe_llm_server,
 )
 from nanoai_studio.mcp_server import NanoAIMCPServer
+from nanoai_studio.method_builder import (
+    ApplyMethodRequest,
+    MethodBuilder,
+    MethodRequest,
+    RegisterToolRequest,
+    TestToolRequest,
+)
 from nanoai_studio.storage import StudioStorage
 
 _DASHBOARD_PATH = Path(__file__).with_name("dashboard.html")
@@ -84,10 +91,16 @@ def create_app(
         default_llm_config=default_llm_config,
         llm_factory=llm_factory,
     )
+    method_builder = MethodBuilder(
+        root,
+        tool_registry=mcp_server.registry,
+        default_llm_config=default_llm_config,
+        llm_factory=llm_factory,
+    )
     for saved_helper in storage.load_helpers():
         manager.upsert_helper(saved_helper)
 
-    app = FastAPI(title="nanoAi Studio", version="0.4.0")
+    app = FastAPI(title="nanoAi Studio", version="0.5.0")
 
     @app.get("/", response_class=HTMLResponse)
     def home() -> str:
@@ -241,6 +254,50 @@ def create_app(
         raise HTTPException(
             status_code=400, detail="Unsupported export format; use wokwi, bom, or ino"
         )
+
+    @app.post("/api/methods/generate")
+    def generate_method(req: MethodRequest) -> dict[str, Any]:
+        try:
+            return method_builder.generate(req).model_dump()
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/methods/apply")
+    def apply_method(req: ApplyMethodRequest) -> dict[str, Any]:
+        try:
+            return method_builder.apply_to_file(req).model_dump()
+        except (PermissionError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.get("/api/methods/tools")
+    def list_custom_tools() -> dict[str, Any]:
+        return {"tools": [t.model_dump() for t in method_builder.list_custom_tools()]}
+
+    @app.post("/api/methods/register-tool")
+    def register_custom_tool(req: RegisterToolRequest) -> dict[str, Any]:
+        try:
+            saved = method_builder.register_custom_tool(req)
+            return {
+                "tool": saved.model_dump(),
+                "tools": [t.model_dump() for t in method_builder.list_custom_tools()],
+            }
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/methods/test-tool")
+    def test_custom_tool(req: TestToolRequest) -> dict[str, Any]:
+        return method_builder.test_custom_tool(req).model_dump()
+
+    @app.delete("/api/methods/tools/{tool_name}")
+    def delete_custom_tool(tool_name: str) -> dict[str, Any]:
+        deleted = method_builder.delete_custom_tool(tool_name)
+        if not deleted:
+            raise HTTPException(status_code=404, detail=f"Custom tool '{tool_name}' not found")
+        return {
+            "deleted": True,
+            "name": tool_name,
+            "tools": [t.model_dump() for t in method_builder.list_custom_tools()],
+        }
 
     @app.post("/api/mcp")
     def mcp_rpc(payload: dict[str, Any]) -> dict[str, Any]:

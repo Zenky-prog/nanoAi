@@ -463,6 +463,9 @@
         </div>
       </div>
       <div class="header-actions">
+        <button id="btnMethods" class="status-btn" onclick="openMethodsTab()">
+          <span>Method Builder</span>
+        </button>
         <button id="btnExplorer" class="status-btn" onclick="openDiagramTab()">
           <span>Block Diagram</span>
         </button>
@@ -519,7 +522,7 @@
       <div class="hero-top">
         <div>
           <h2>Build, visualize, and verify in real time</h2>
-          <p>Run autonomous code analysis, interactive application block diagrams, or live hardware circuit simulations.</p>
+          <p>Generate project methods &amp; custom @tools, inspect interactive block diagrams, or simulate circuits.</p>
         </div>
         <span class="kbd">Ctrl / ⌘ + K</span>
       </div>
@@ -540,11 +543,11 @@
       </div>
       <div class="ideas">
         <span>Quick actions:</span>
-        <button class="idea" onclick="runIdea('Search my repo for Agent and check git diff safety')">Analyze Codebase</button>
+        <button class="idea" onclick="openMethodsTab()">Create Method / @tool</button>
         <button class="idea" onclick="openDiagramTab()">Interactive Block Diagram</button>
+        <button class="idea" onclick="runIdea('Search my repo for Agent and check git diff safety')">Analyze Codebase</button>
         <button class="idea" onclick="runIdea('Make an Arduino Uno temperature alarm with DHT22 sensor and red LED')">Uno Temp Simulator</button>
         <button class="idea" onclick="runIdea('Make an ESP32 3.3V temperature alarm with DHT22 sensor and red LED')">ESP32 3.3V Alarm</button>
-        <button class="idea" onclick="runIdea('Build an Arduino Nano ultrasonic distance gate with HC-SR04 and servo')">Nano Auto Gate</button>
       </div>
     </section>
 
@@ -562,6 +565,7 @@
       <div class="result-head">
         <div class="tabs" role="tablist">
           <button id="vtab-visual" class="tab active" onclick="setView('visual')">Interactive Preview</button>
+          <button id="vtab-methods" class="tab" onclick="setView('methods')">Method Builder</button>
           <button id="vtab-diagram" class="tab" onclick="setView('diagram')">Block Diagram</button>
           <button id="vtab-search" class="tab" onclick="setView('search')">Live Search</button>
           <button id="vtab-steps" class="tab" onclick="setView('steps')">Checklist &amp; Safety</button>
@@ -604,6 +608,27 @@
       liveQuery: '',
       liveHits: [],
       liveReview: '',
+      customTools: [],
+      toolTestArgs: {},
+      toolTestOut: {},
+      mb: {
+        mode: 'project_method',
+        name: 'calculate_discount',
+        language: 'python',
+        return_type: 'float',
+        class_name: '',
+        target_file: 'generated_methods.py',
+        description: 'Return final price after applying a percentage discount (0-100).',
+        params: [
+          { name: 'price', type: 'float', default: '' },
+          { name: 'percent', type: 'float', default: '10.0' }
+        ],
+        busy: false,
+        generated: null,
+        editedCode: '',
+        applyDiff: '',
+        error: ''
+      },
       checked: {},
       result: null
     };
@@ -671,6 +696,10 @@
       closePanels();
       setView('diagram');
     }
+    function openMethodsTab() {
+      closePanels();
+      setView('methods');
+    }
 
     document.addEventListener('keydown', (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -723,12 +752,16 @@
     async function setView(v) {
       if (v !== 'visual') stopSimulation();
       state.view = v;
-      ['visual', 'diagram', 'search', 'steps', 'code'].forEach(k => {
+      ['visual', 'methods', 'diagram', 'search', 'steps', 'code'].forEach(k => {
         document.getElementById('vtab-' + k).classList.toggle('active', k === v);
       });
       document.getElementById('btnExplorer').classList.toggle('active', v === 'diagram');
+      document.getElementById('btnMethods').classList.toggle('active', v === 'methods');
       if (v === 'diagram' && !state.diagramData) {
         await loadDiagram();
+      }
+      if (v === 'methods') {
+        await loadCustomTools();
       }
       renderResult();
     }
@@ -1344,12 +1377,396 @@
       `;
     }
 
+    /* Method Builder & Custom @tool Management */
+    const METHOD_PRESETS = {
+      discount: {
+        mode: 'project_method',
+        name: 'calculate_discount',
+        language: 'python',
+        return_type: 'float',
+        class_name: '',
+        target_file: 'generated_methods.py',
+        description: 'Return final price after applying a percentage discount (0-100).',
+        params: [
+          { name: 'price', type: 'float', default: '' },
+          { name: 'percent', type: 'float', default: '10.0' }
+        ]
+      },
+      slugify: {
+        mode: 'nanoai_tool',
+        name: 'slugify_text',
+        language: 'python',
+        return_type: 'str',
+        class_name: '',
+        target_file: '',
+        description: 'Convert any title or phrase into a clean URL-safe lowercase slug.',
+        params: [{ name: 'text', type: 'str', default: '' }]
+      },
+      celsius: {
+        mode: 'nanoai_tool',
+        name: 'celsius_to_fahrenheit',
+        language: 'python',
+        return_type: 'float',
+        class_name: '',
+        target_file: '',
+        description: 'Convert a temperature in Celsius to Fahrenheit rounded to 2 decimals.',
+        params: [{ name: 'celsius', type: 'float', default: '' }]
+      },
+      word_stats: {
+        mode: 'nanoai_tool',
+        name: 'word_stats',
+        language: 'python',
+        return_type: 'dict[str, int]',
+        class_name: '',
+        target_file: '',
+        description: 'Count total words, characters, and unique words in text.',
+        params: [{ name: 'text', type: 'str', default: '' }]
+      },
+      dedupe: {
+        mode: 'project_method',
+        name: 'dedupe_items',
+        language: 'python',
+        return_type: 'list[str]',
+        class_name: '',
+        target_file: 'generated_methods.py',
+        description: 'Remove duplicate items from a list while preserving original order.',
+        params: [{ name: 'items', type: 'list[str]', default: '' }]
+      },
+      ts_price: {
+        mode: 'project_method',
+        name: 'formatPrice',
+        language: 'typescript',
+        return_type: 'string',
+        class_name: '',
+        target_file: 'src/formatPrice.ts',
+        description: 'Format a numeric price into a localized USD currency string.',
+        params: [{ name: 'amount', type: 'number', default: '' }]
+      }
+    };
+
+    function applyMethodPreset(key) {
+      const p = METHOD_PRESETS[key];
+      if (!p) return;
+      state.mb = {
+        ...state.mb,
+        mode: p.mode,
+        name: p.name,
+        language: p.language,
+        return_type: p.return_type,
+        class_name: p.class_name,
+        target_file: p.target_file,
+        description: p.description,
+        params: p.params.map(x => ({ ...x })),
+        generated: null,
+        editedCode: '',
+        applyDiff: '',
+        error: ''
+      };
+      renderResult();
+    }
+
+    function setMbMode(mode) {
+      state.mb.mode = mode;
+      if (mode === 'nanoai_tool') {
+        state.mb.language = 'python';
+        state.mb.class_name = '';
+      }
+      state.mb.error = '';
+      renderResult();
+    }
+
+    function addMbParam() {
+      state.mb.params.push({ name: 'arg' + (state.mb.params.length + 1), type: 'str', default: '' });
+      renderResult();
+    }
+
+    function removeMbParam(idx) {
+      state.mb.params.splice(idx, 1);
+      renderResult();
+    }
+
+    async function loadCustomTools() {
+      try {
+        const res = await fetch('/api/methods/tools');
+        const data = await res.json();
+        state.customTools = Array.isArray(data.tools) ? data.tools : [];
+      } catch {
+        state.customTools = [];
+      }
+    }
+
+    async function generateMethodNow() {
+      const mb = state.mb;
+      mb.busy = true;
+      mb.error = '';
+      mb.applyDiff = '';
+      renderResult();
+      try {
+        const res = await fetch('/api/methods/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mode: mb.mode,
+            name: mb.name,
+            description: mb.description,
+            language: mb.mode === 'nanoai_tool' ? 'python' : mb.language,
+            params: mb.params.filter(p => p.name.trim()).map(p => ({
+              name: p.name.trim(),
+              type: p.type.trim() || 'str',
+              default: p.default.trim() || null
+            })),
+            return_type: mb.return_type.trim() || 'str',
+            class_name: mb.class_name.trim() || null,
+            target_file: mb.target_file.trim() || null,
+            model: state.llmOnline ? null : 'offline-engine',
+            base_url: state.baseUrl
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          mb.error = data.detail || 'Generation failed';
+        } else {
+          mb.generated = data;
+          mb.editedCode = data.code || '';
+          showToast(`Generated ${data.name}() via ${data.engine === 'live_llm' ? data.model : 'offline engine'}`);
+        }
+      } catch (err) {
+        mb.error = String(err);
+      } finally {
+        mb.busy = false;
+        renderResult();
+      }
+    }
+
+    async function applyMethodToFile() {
+      const mb = state.mb;
+      const code = (mb.editedCode || mb.generated?.code || '').trim();
+      const target = (mb.target_file || '').trim();
+      if (!code || !target) {
+        mb.error = 'Generate a method and specify a target file path first.';
+        renderResult();
+        return;
+      }
+      mb.error = '';
+      try {
+        const res = await fetch('/api/methods/apply', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            target_file: target,
+            code,
+            class_name: mb.class_name.trim() || null
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          mb.error = data.detail || 'Could not insert method into file.';
+        } else {
+          mb.applyDiff = data.diff || '(inserted)';
+          showToast(`Saved method to ${data.path}`);
+          loadDiagram(true);
+        }
+      } catch (err) {
+        mb.error = String(err);
+      }
+      renderResult();
+    }
+
+    async function registerMethodAsTool() {
+      const mb = state.mb;
+      const code = (mb.editedCode || mb.generated?.code || '').trim();
+      if (!code) {
+        mb.error = 'Generate a Python tool first.';
+        renderResult();
+        return;
+      }
+      mb.error = '';
+      try {
+        const res = await fetch('/api/methods/register-tool', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: mb.name.trim(),
+            description: mb.description.trim(),
+            code
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          mb.error = data.detail || 'Tool registration blocked by safety check.';
+        } else {
+          state.customTools = data.tools || [];
+          const sampleArgs = {};
+          mb.params.forEach(p => {
+            if (!p.name.trim()) return;
+            if (p.type.includes('float') || p.type.includes('int')) sampleArgs[p.name.trim()] = 25;
+            else if (p.type.includes('list')) sampleArgs[p.name.trim()] = ['a', 'b', 'a'];
+            else sampleArgs[p.name.trim()] = 'Hello nanoAi World!';
+          });
+          state.toolTestArgs[data.tool.name] = JSON.stringify(sampleArgs);
+          showToast(`Registered live @tool: ${data.tool.name}`);
+        }
+      } catch (err) {
+        mb.error = String(err);
+      }
+      renderResult();
+    }
+
+    async function runCustomToolTest(toolName) {
+      const raw = state.toolTestArgs[toolName] || '{}';
+      let parsed = {};
+      try {
+        parsed = JSON.parse(raw);
+      } catch (err) {
+        state.toolTestOut[toolName] = { ok: false, output: 'Invalid JSON arguments: ' + err.message };
+        renderResult();
+        return;
+      }
+      try {
+        const res = await fetch('/api/methods/test-tool', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: toolName, arguments: parsed })
+        });
+        state.toolTestOut[toolName] = await res.json();
+      } catch (err) {
+        state.toolTestOut[toolName] = { ok: false, output: String(err) };
+      }
+      renderResult();
+    }
+
+    async function removeCustomTool(toolName) {
+      try {
+        const res = await fetch('/api/methods/tools/' + encodeURIComponent(toolName), { method: 'DELETE' });
+        const data = await res.json();
+        if (Array.isArray(data.tools)) state.customTools = data.tools;
+        showToast(`Deleted @tool: ${toolName}`);
+      } catch {}
+      renderResult();
+    }
+
+    function renderMethodBuilderView() {
+      const mb = state.mb;
+      const isTool = mb.mode === 'nanoai_tool';
+      const paramsRows = mb.params.map((p, idx) => `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input class="small-input" style="flex:1;min-width:120px" placeholder="param name" value="${esc(p.name)}" oninput="state.mb.params[${idx}].name=this.value" />
+          <input class="small-input" style="width:120px" placeholder="type" value="${esc(p.type)}" oninput="state.mb.params[${idx}].type=this.value" />
+          <input class="small-input" style="width:110px" placeholder="default (opt)" value="${esc(p.default || '')}" oninput="state.mb.params[${idx}].default=this.value" />
+          <button class="btn-soft" type="button" onclick="removeMbParam(${idx})" title="Remove">×</button>
+        </div>
+      `).join('');
+
+      const gen = mb.generated;
+      const genHtml = gen ? `
+        <div class="mini" style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <strong>Generated ${isTool ? '@tool' : 'Method'}: <code>${esc(gen.name)}</code> (${esc(gen.language)})</strong>
+            <span style="font-size:0.78rem;color:${gen.validation_ok ? 'var(--ok)' : 'var(--danger)'};font-weight:600">
+              ${gen.validation_ok ? '✓' : '✕'} ${esc((gen.validation_notes || [])[0] || '')}
+            </span>
+          </div>
+          <textarea style="width:100%;min-height:150px;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--fg);font-family:var(--mono);font-size:0.8rem;line-height:1.5"
+                    oninput="state.mb.editedCode=this.value">${esc(mb.editedCode)}</textarea>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn-soft" type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(state.mb.editedCode);showToast('Method code copied')">Copy Method</button>
+            ${isTool
+              ? `<button class="btn" style="padding:8px 16px;font-size:0.82rem" type="button" onclick="registerMethodAsTool()">Register as Live @tool</button>`
+              : `<button class="btn" style="padding:8px 16px;font-size:0.82rem" type="button" onclick="applyMethodToFile()">Insert into ${esc(mb.target_file || 'file')}</button>`}
+          </div>
+          ${gen.test_code ? `<div><strong style="font-size:0.82rem">Generated Unit Test</strong><pre style="margin-top:6px">${esc(gen.test_code)}</pre></div>` : ''}
+          ${mb.applyDiff ? `<div><strong style="font-size:0.82rem;color:var(--ok)">Applied File Diff</strong><pre style="margin-top:6px">${esc(mb.applyDiff)}</pre></div>` : ''}
+        </div>
+      ` : '';
+
+      const toolsHtml = state.customTools.length
+        ? state.customTools.map(t => {
+            const argVal = state.toolTestArgs[t.name] || '{}';
+            const out = state.toolTestOut[t.name];
+            return `
+              <div class="mini" style="display:flex;flex-direction:column;gap:8px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                  <div>
+                    <strong>@tool ${esc(t.name)}</strong>
+                    <div style="font-size:0.76rem;color:var(--muted)">${esc(t.description)} · <code>${esc(t.file_path)}</code></div>
+                  </div>
+                  <button class="btn-soft" onclick="removeCustomTool('${esc(t.name)}')">Delete</button>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                  <input class="small-input" style="flex:1;min-width:180px;font-family:var(--mono)" value="${esc(argVal)}" oninput="state.toolTestArgs['${esc(t.name)}']=this.value" placeholder='{"arg": "value"}' />
+                  <button class="btn-soft active" onclick="runCustomToolTest('${esc(t.name)}')">Run Tool</button>
+                </div>
+                ${out ? `<div style="font-family:var(--mono);font-size:0.78rem;color:${out.ok ? 'var(--ok)' : 'var(--danger)'}">${out.ok ? 'Result: ' : 'Error: '}${esc(out.output)}</div>` : ''}
+              </div>`;
+          }).join('')
+        : `<div class="mini" style="color:var(--muted)">No custom @tools registered yet. Switch to <strong>New nanoAi @tool</strong>, generate a function, and click <strong>Register as Live @tool</strong> — it becomes immediately callable here and via MCP!</div>`;
+
+      return `
+        <div class="sim-bar">
+          <div class="sim-controls">
+            <button class="btn-soft ${!isTool ? 'active' : ''}" onclick="setMbMode('project_method')">Project Method (Multi-Lang)</button>
+            <button class="btn-soft ${isTool ? 'active' : ''}" onclick="setMbMode('nanoai_tool')">New nanoAi @tool (Callable)</button>
+          </div>
+          <div class="sim-controls">
+            <span style="font-size:0.78rem;color:var(--muted)">Presets:</span>
+            <button class="idea" onclick="applyMethodPreset('discount')">calculate_discount</button>
+            <button class="idea" onclick="applyMethodPreset('slugify')">slugify @tool</button>
+            <button class="idea" onclick="applyMethodPreset('celsius')">celsius @tool</button>
+            <button class="idea" onclick="applyMethodPreset('word_stats')">word_stats @tool</button>
+            <button class="idea" onclick="applyMethodPreset('ts_price')">TS formatPrice</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="mini" style="display:flex;flex-direction:column;gap:10px">
+            <strong>1. Method Specification</strong>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input class="small-input" style="flex:1;min-width:150px" placeholder="method_name" value="${esc(mb.name)}" oninput="state.mb.name=this.value" />
+              <select ${isTool ? 'disabled' : ''} onchange="state.mb.language=this.value">
+                ${['python', 'typescript', 'go', 'rust', 'cpp', 'arduino'].map(l => `<option value="${l}" ${mb.language === l ? 'selected' : ''}>${l}</option>`).join('')}
+              </select>
+              <input class="small-input" style="width:110px" placeholder="return type" value="${esc(mb.return_type)}" oninput="state.mb.return_type=this.value" />
+            </div>
+            ${!isTool ? `
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <input class="small-input" style="flex:1;min-width:150px" placeholder="Target file (e.g. src/utils.py)" value="${esc(mb.target_file)}" oninput="state.mb.target_file=this.value" />
+                <input class="small-input" style="width:160px" placeholder="Class name (optional)" value="${esc(mb.class_name)}" oninput="state.mb.class_name=this.value" />
+              </div>` : ''}
+            <textarea style="width:100%;min-height:66px;padding:9px 11px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--fg);font-family:var(--sans);font-size:0.84rem"
+                      placeholder="Describe what this method should do..."
+                      oninput="state.mb.description=this.value">${esc(mb.description)}</textarea>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <strong style="font-size:0.8rem">Parameters</strong>
+              <button class="btn-soft" type="button" onclick="addMbParam()">+ Add Param</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px">${paramsRows}</div>
+            ${mb.error ? `<div style="color:var(--danger);font-size:0.8rem;font-weight:600">${esc(mb.error)}</div>` : ''}
+            <button class="btn" type="button" ${mb.busy ? 'disabled' : ''} onclick="generateMethodNow()">
+              ${mb.busy ? 'Generating...' : (isTool ? 'Generate Safe @tool' : 'Generate Method & Test')}
+            </button>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <strong>2. Active Custom @tools (${state.customTools.length})</strong>
+            ${toolsHtml}
+          </div>
+        </div>
+        ${genHtml}
+      `;
+    }
+
     function renderResult() {
       const body = document.getElementById('resultBody');
       const copyBtn = document.getElementById('copyBtn');
       const dlBtn = document.getElementById('dlBtn');
       const wokwiBtn = document.getElementById('wokwiBtn');
       const bomBtn = document.getElementById('bomBtn');
+
+      if (state.view === 'methods') {
+        [copyBtn, dlBtn, wokwiBtn, bomBtn].forEach(b => b.classList.add('hidden'));
+        body.innerHTML = renderMethodBuilderView();
+        return;
+      }
 
       if (state.view === 'diagram') {
         [copyBtn, dlBtn, wokwiBtn, bomBtn].forEach(b => b.classList.add('hidden'));
@@ -1406,7 +1823,10 @@
             <div style="display:flex;flex-direction:column;gap:10px">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
                 <strong style="font-size:1rem">Code Helper · ${coding.stats.files_indexed} files indexed</strong>
-                <button class="btn-soft" onclick="openDiagramTab()">Open Interactive Block Diagram →</button>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button class="btn-soft" onclick="openMethodsTab()">Open Method Builder</button>
+                  <button class="btn-soft" onclick="openDiagramTab()">Open Interactive Block Diagram →</button>
+                </div>
               </div>
               ${coding.answer ? `<div class="mini">${esc(coding.answer)}</div>` : ''}
               ${coding.hits.slice(0, 5).map(h => `
@@ -1497,7 +1917,7 @@
         const hData = await hRes.json();
         if (Array.isArray(hData.helpers)) state.helpers = hData.helpers;
       } catch {}
-      await Promise.all([probeModels(state.baseUrl), loadHistory(), loadDiagram()]);
+      await Promise.all([probeModels(state.baseUrl), loadHistory(), loadDiagram(), loadCustomTools()]);
       if (state.history.length > 0) {
         await openHistoryRun(state.history[0].id);
       } else {

@@ -105,7 +105,20 @@ with tempfile.TemporaryDirectory() as tmpdir:
 
     rpc = client.post("/api/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     assert rpc.status_code == 200 and rpc.json().get("result", {}).get("tools"), "POST /api/mcp failed"
-print("Studio OK: all HTTP, Master Manager, Arduino DRC, History, Export & MCP endpoints returned 200.")
+
+    gen = client.post(
+        "/api/methods/generate",
+        json={
+            "mode": "nanoai_tool",
+            "name": "celsius_to_fahrenheit",
+            "description": "Convert Celsius to Fahrenheit",
+            "params": [{"name": "celsius", "type": "float"}],
+            "return_type": "float",
+            "model": "offline-engine",
+        },
+    )
+    assert gen.status_code == 200 and gen.json().get("validation_ok"), "POST /api/methods/generate failed"
+print("Studio OK: all HTTP, Master Manager, Method Builder, Arduino DRC, History, Export & MCP endpoints returned 200.")
 PY
 
 if [[ "$WITH_OLLAMA" == "true" ]]; then
