@@ -231,6 +231,28 @@ def _cmd_diagram(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_code(args: argparse.Namespace) -> int:
+    from nanoai_studio.code_generator import CodeGenerator, CodeOrderRequest
+
+    gen = CodeGenerator(Path(args.workspace).resolve())
+    res = gen.generate(
+        CodeOrderRequest(
+            request=args.request,
+            language=args.language,
+            model="offline-engine" if args.offline else args.model,
+            base_url=args.base_url,
+        )
+    )
+    if args.output:
+        out_path = Path(args.output)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(res.code, encoding="utf-8")
+        print(f"Wrote {res.language} code to {out_path}")
+    else:
+        print(res.code, end="")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="nanoai",
@@ -243,6 +265,19 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--model", default=None, help="Override NANOAI_LLM_MODEL")
         p.add_argument("--base-url", default=None, help="Override NANOAI_LLM_BASE_URL")
         p.add_argument("--no-trace", action="store_true", help="Disable JSONL trace logging")
+
+    p_code = sub.add_parser("code", help="Input a code request and get pure code output")
+    p_code.add_argument("request", help="Plain-language request for code (Arabic or English)")
+    p_code.add_argument(
+        "--language",
+        choices=("auto", "python", "typescript", "javascript", "go", "rust", "cpp", "sql", "html"),
+        default="auto",
+        help="Target programming language",
+    )
+    p_code.add_argument("--offline", action="store_true", help="Use offline generator directly")
+    p_code.add_argument("--output", default=None, help="Optional output file path")
+    _add_live_flags(p_code)
+    p_code.set_defaults(handler=_cmd_code)
 
     p_demo = sub.add_parser("demo", help="Run an offline autonomous bug-fix demo")
     p_demo.set_defaults(handler=_cmd_demo)

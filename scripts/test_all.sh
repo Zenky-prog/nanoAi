@@ -49,6 +49,7 @@ pytest -v
 
 echo "=== [4/6] CLI Offline Smoke Tests ==="
 nanoai demo >/dev/null
+nanoai code "اعمل دالة تحسب ضريبة 14%" --offline >/dev/null
 nanoai index . --search "Agent" >/dev/null
 nanoai index . --symbol "CodebaseIndex" >/dev/null
 nanoai diagram . --format ascii >/dev/null
@@ -106,6 +107,12 @@ with tempfile.TemporaryDirectory() as tmpdir:
     rpc = client.post("/api/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     assert rpc.status_code == 200 and rpc.json().get("result", {}).get("tools"), "POST /api/mcp failed"
 
+    pure_code = client.post(
+        "/api/code",
+        json={"request": "اعمل دالة تحسب ضريبة 14% على السعر", "model": "offline-engine"},
+    )
+    assert pure_code.status_code == 200 and pure_code.json().get("syntax_ok"), "POST /api/code failed"
+
     gen = client.post(
         "/api/methods/generate",
         json={
@@ -126,7 +133,7 @@ with tempfile.TemporaryDirectory() as tmpdir:
     assert order_gen.status_code == 200 and order_gen.json().get("generated", {}).get("validation_ok"), (
         "POST /api/methods/from-order failed"
     )
-print("Studio OK: all HTTP, Master Manager, Method Builder, Arduino DRC, History, Export & MCP endpoints returned 200.")
+print("Studio OK: all HTTP, Code Generator, Master Manager, Method Builder, Arduino DRC, History, Export & MCP endpoints returned 200.")
 PY
 
 if [[ "$WITH_OLLAMA" == "true" ]]; then

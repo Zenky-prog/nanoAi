@@ -8,6 +8,12 @@ from nanoai_studio.arduino import (
     export_wokwi_diagram,
     validate_arduino_design,
 )
+from nanoai_studio.code_generator import (
+    CodeGenerator,
+    CodeOrderRequest,
+    CodeOrderResponse,
+    detect_target_language,
+)
 from nanoai_studio.manager import HelperSpec, ManagerRequest, MasterManager, probe_llm_server
 from nanoai_studio.mcp_server import NanoAIMCPServer
 from nanoai_studio.method_builder import (
@@ -31,6 +37,9 @@ __all__ = [
     "ApplyMethodRequest",
     "ArduinoDesign",
     "BoardSpec",
+    "CodeGenerator",
+    "CodeOrderRequest",
+    "CodeOrderResponse",
     "CustomToolInfo",
     "DRCCheck",
     "GeneratedMethod",
@@ -47,6 +56,7 @@ __all__ = [
     "StudioStorage",
     "TestToolRequest",
     "create_app",
+    "detect_target_language",
     "export_bom_markdown",
     "export_wokwi_diagram",
     "parse_order_to_method_request",

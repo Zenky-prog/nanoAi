@@ -20,6 +20,7 @@ from nanoai_studio.arduino import (
     resolve_board,
     validate_arduino_design,
 )
+from nanoai_studio.code_generator import CodeGenerator, CodeOrderRequest
 from nanoai_studio.manager import (
     HelperSpec,
     LLMFactory,
@@ -92,6 +93,11 @@ def create_app(
         default_llm_config=default_llm_config,
         llm_factory=llm_factory,
     )
+    code_generator = CodeGenerator(
+        root,
+        default_llm_config=default_llm_config,
+        llm_factory=llm_factory,
+    )
     method_builder = MethodBuilder(
         root,
         tool_registry=mcp_server.registry,
@@ -101,7 +107,7 @@ def create_app(
     for saved_helper in storage.load_helpers():
         manager.upsert_helper(saved_helper)
 
-    app = FastAPI(title="nanoAi Studio", version="0.5.0")
+    app = FastAPI(title="nanoAi Studio", version="0.6.0")
 
     @app.get("/", response_class=HTMLResponse)
     def home() -> str:
@@ -255,6 +261,13 @@ def create_app(
         raise HTTPException(
             status_code=400, detail="Unsupported export format; use wokwi, bom, or ino"
         )
+
+    @app.post("/api/code")
+    def generate_pure_code(req: CodeOrderRequest) -> dict[str, Any]:
+        try:
+            return code_generator.generate(req).model_dump()
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.post("/api/methods/from-order")
     def generate_method_from_order(req: OrderMethodRequest) -> dict[str, Any]:
