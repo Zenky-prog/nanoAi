@@ -3,120 +3,713 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>nanoAi Studio — Local Programming AI Dashboard</title>
+  <title>nanoAi — Friendly Local AI Workspace</title>
+  <meta name="description" content="Warm, friendly single-screen Master Manager interface for local open-source Nano-AI helpers." />
   <style>
     :root {
-      --bg: #0d1117;
-      --card: #161b22;
-      --border: #30363d;
-      --fg: #e6edf3;
-      --muted: #8b949e;
-      --accent: #58a6ff;
+      --bg: #f7f8f5;
+      --card: #ffffff;
+      --soft: #eff2ed;
+      --border: #dfe4dc;
+      --fg: #18211c;
+      --muted: #5a6760;
+      --primary: #0f766e;
+      --primary-fg: #ffffff;
+      --ok: #15803d;
+      --warn: #b45309;
+      --danger: #b91c1c;
+      --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111614;
+        --card: #18201c;
+        --soft: #1f2924;
+        --border: #2c3832;
+        --fg: #ecf2ee;
+        --muted: #93a39a;
+        --primary: #14b8a6;
+        --primary-fg: #06211e;
+        --ok: #4ade80;
+        --warn: #fbbf24;
+        --danger: #f87171;
+      }
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-family: var(--sans);
       background: var(--bg);
       color: var(--fg);
+      line-height: 1.5;
     }
-    header {
-      padding: 16px 24px;
-      border-bottom: 1px solid var(--border);
+    .wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 20px 16px 40px;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    header h1 { margin: 0; font-size: 1.15rem; letter-spacing: 0.02em; }
-    header span { color: var(--muted); font-size: 0.85rem; }
-    main {
-      max-width: 1100px;
-      margin: 24px auto;
-      padding: 0 20px;
-      display: grid;
+      flex-direction: column;
       gap: 18px;
     }
-    .card {
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 14px;
+      background: var(--primary);
+      color: var(--primary-fg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.95rem;
+    }
+    .brand h1 { margin: 0; font-size: 1.1rem; font-weight: 700; }
+    .brand p { margin: 0; font-size: 0.8rem; color: var(--muted); }
+    .status-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
       background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px;
-    }
-    .row { display: flex; gap: 10px; }
-    input {
-      flex: 1;
-      background: #0d1117;
       color: var(--fg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 12px;
-    }
-    button {
-      background: var(--accent);
-      color: #0d1117;
-      border: none;
-      border-radius: 8px;
-      padding: 10px 16px;
+      font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
     }
-    pre {
-      background: #0d1117;
+    .status-btn:hover { border-color: var(--primary); }
+    .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--ok); display: inline-block; }
+    .card {
+      background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px;
-      overflow: auto;
-      max-height: 360px;
-      font-size: 0.83rem;
-      line-height: 1.45;
+      border-radius: 16px;
+      padding: 20px;
     }
+    .hero h2 { margin: 0 0 4px; font-size: 1.25rem; font-weight: 700; }
+    .hero p { margin: 0 0 14px; font-size: 0.9rem; color: var(--muted); }
+    .pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+    .pill {
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--soft);
+      color: var(--fg);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill.active {
+      background: var(--primary);
+      color: var(--primary-fg);
+      border-color: var(--primary);
+    }
+    .ask-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .ask-row input {
+      flex: 1;
+      min-width: 220px;
+      padding: 12px 15px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--soft);
+      color: var(--fg);
+      font-size: 0.95rem;
+    }
+    .ask-row input:focus { outline: none; border-color: var(--primary); }
+    .btn {
+      border: none;
+      border-radius: 12px;
+      background: var(--primary);
+      color: var(--primary-fg);
+      padding: 12px 22px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .btn-soft {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--soft);
+      color: var(--fg);
+      padding: 7px 12px;
+      font-weight: 600;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .ideas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+    .ideas span { font-size: 0.78rem; color: var(--muted); }
+    .idea {
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--soft);
+      color: var(--fg);
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .idea:hover { border-color: var(--primary); }
+    .journey {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 0.83rem;
+    }
+    .tag {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--soft);
+      border: 1px solid var(--border);
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 0.78rem;
+    }
+    .result-card { padding: 0; overflow: hidden; }
+    .result-head {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 7px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .tab.active { background: var(--soft); color: var(--fg); }
+    .result-body { padding: 18px; display: flex; flex-direction: column; gap: 16px; }
+    .sim-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--soft);
+      border: 1px solid var(--border);
+      font-size: 0.86rem;
+    }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .mini {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--soft);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+    }
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--soft);
+      border: 1px solid var(--border);
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+    pre {
+      margin: 0;
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--soft);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      overflow-x: auto;
+      line-height: 1.55;
+    }
+    select, .small-input {
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      font-size: 0.82rem;
+    }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <header>
-    <h1>nanoAi Studio</h1>
-    <span id="stats">Loading repository index...</span>
-  </header>
-  <main>
-    <section class="card">
-      <h3>Codebase Search (BM25 + Symbols)</h3>
-      <div class="row">
-        <input id="q" placeholder="Search symbols, functions, or concepts..." />
-        <button onclick="runSearch()">Search</button>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">nA</div>
+        <div>
+          <h1>nanoAi</h1>
+          <p id="workspaceLabel">Your friendly local AI workspace</p>
+        </div>
       </div>
-      <pre id="searchOut">Enter a query to search the indexed codebase.</pre>
+      <button class="status-btn" onclick="toggleSettings()">
+        <span id="aiDot" class="dot"></span>
+        <span id="aiStatus">Checking local AI...</span>
+      </button>
+    </header>
+
+    <!-- Collapsible Friendly Helpers & Local AI Settings -->
+    <section id="settingsPanel" class="card hidden" style="display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div>
+          <strong style="font-size:0.95rem">Helpers &amp; Local Open-Source AI</strong>
+          <div style="font-size:0.8rem;color:var(--muted)">Runs privately on your machine. If Ollama isn't running, the built-in offline engine steps in automatically.</div>
+        </div>
+        <button class="btn-soft" onclick="toggleSettings()">Done</button>
+      </div>
+      <div class="mini" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
+        <span>Local AI Server (Ollama / vLLM):</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="baseUrlInput" class="small-input" value="http://localhost:11434/v1" style="min-width:220px" />
+          <button class="btn-soft" type="button" onclick="probeModels(document.getElementById('baseUrlInput').value)">Check Connection</button>
+        </div>
+      </div>
+      <div id="helpersGrid" class="grid-2"></div>
+      <form onsubmit="addHelper(event)" style="display:flex;gap:8px;flex-wrap:wrap">
+        <input id="newHelperName" class="small-input" style="flex:1;min-width:200px" placeholder="Add a new helper (e.g., SQL Helper, IoT Helper)..." required />
+        <button class="btn" style="padding:8px 16px;font-size:0.82rem" type="submit">+ Add Helper</button>
+      </form>
     </section>
-    <section class="card">
-      <h3>Repository Map</h3>
-      <pre id="repoMap">Loading...</pre>
+
+    <!-- Hero Ask Card -->
+    <section class="card hero">
+      <h2>What would you like to build today?</h2>
+      <p>Describe your idea in plain words — the Master Manager automatically picks the right helper.</p>
+      <div class="pills" role="tablist" aria-label="Choose helper">
+        <button id="pill-auto" class="pill active" onclick="pickHelper('auto')">Smart Auto</button>
+        <button id="pill-arduino" class="pill" onclick="pickHelper('arduino')">Arduino &amp; Circuits</button>
+        <button id="pill-coding" class="pill" onclick="pickHelper('coding')">Code &amp; Review</button>
+      </div>
+      <form class="ask-row" onsubmit="runRequest(event)">
+        <input id="askInput" type="text" placeholder="Example: Make an Arduino temperature alarm with a red LED..." />
+        <button id="sendBtn" class="btn" type="submit">Build It</button>
+      </form>
+      <div class="ideas">
+        <span>Try an idea:</span>
+        <button class="idea" onclick="runIdea('Make an Arduino Uno temperature alarm with DHT22 sensor and red LED')">Temperature Alarm</button>
+        <button class="idea" onclick="runIdea('Build an Arduino ultrasonic distance gate with HC-SR04 and servo')">Auto Distance Gate</button>
+        <button class="idea" onclick="runIdea('Search my repo for Agent and check git diff safety')">Check My Code</button>
+        <button class="idea" onclick="runIdea('Design an Arduino DHT22 alarm and search Python code in repo')">Arduino + Code Together</button>
+      </div>
     </section>
-    <section class="card">
-      <h3>Git Diff Code Review</h3>
-      <button onclick="runReview()">Refresh Review</button>
-      <pre id="reviewOut">Click "Refresh Review" to scan the workspace git diff.</pre>
+
+    <!-- Plain-English Status Strip -->
+    <section id="journeyBar" class="journey hidden">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span id="journeyWho" class="tag">Master Manager</span>
+        <span id="journeyText" style="color:var(--muted)"></span>
+      </div>
+      <span id="journeyEngine" style="font-size:0.78rem;color:var(--muted)"></span>
     </section>
-  </main>
+
+    <!-- Result Card -->
+    <section class="card result-card">
+      <div class="result-head">
+        <div class="tabs" role="tablist">
+          <button id="vtab-visual" class="tab active" onclick="setView('visual')">Interactive Preview</button>
+          <button id="vtab-steps" class="tab" onclick="setView('steps')">Checklist &amp; Safety</button>
+          <button id="vtab-code" class="tab" onclick="setView('code')">Ready Code</button>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button id="copyBtn" class="btn-soft hidden" onclick="copyCode()">Copy Code</button>
+          <button id="dlBtn" class="btn-soft hidden" onclick="downloadIno()" style="background:var(--primary);color:var(--primary-fg);border-color:var(--primary)">Download .ino</button>
+        </div>
+      </div>
+      <div id="resultBody" class="result-body"></div>
+    </section>
+  </div>
+
   <script>
-    async function loadIndex() {
-      const res = await fetch('/api/index');
-      const data = await res.json();
-      document.getElementById('stats').textContent =
-        `${data.stats.files_indexed} files · ${data.stats.symbols_indexed} symbols`;
-      document.getElementById('repoMap').textContent = data.repo_map;
+    const state = {
+      mode: 'auto',
+      view: 'visual',
+      simTemp: 30,
+      simDist: 28,
+      baseUrl: 'http://localhost:11434/v1',
+      llmOnline: false,
+      models: ['qwen2.5-coder:7b', 'deepseek-r1:8b', 'llama3.2:3b'],
+      helpers: [
+        { id: 'arduino', name: 'Arduino Nano-AI', field: 'Hardware & Circuits', model: 'deepseek-r1:8b' },
+        { id: 'coding', name: 'Coding Nano-AI', field: 'Software Engineering', model: 'qwen2.5-coder:7b' }
+      ],
+      checked: {},
+      result: null
+    };
+
+    function esc(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
-    async function runSearch() {
-      const q = document.getElementById('q').value.trim();
-      if (!q) return;
-      const res = await fetch('/api/search?q=' + encodeURIComponent(q));
-      const data = await res.json();
-      document.getElementById('searchOut').textContent = JSON.stringify(data.hits, null, 2);
+
+    function toggleSettings() {
+      document.getElementById('settingsPanel').classList.toggle('hidden');
+      renderHelpers();
     }
-    async function runReview() {
-      const res = await fetch('/api/review');
-      const data = await res.json();
-      document.getElementById('reviewOut').textContent = data.markdown;
+
+    function pickHelper(mode) {
+      state.mode = mode;
+      ['auto', 'arduino', 'coding'].forEach(m => {
+        document.getElementById('pill-' + m).classList.toggle('active', m === mode);
+      });
     }
-    loadIndex();
+
+    function setView(v) {
+      state.view = v;
+      ['visual', 'steps', 'code'].forEach(k => {
+        document.getElementById('vtab-' + k).classList.toggle('active', k === v);
+      });
+      renderResult();
+    }
+
+    function runIdea(text) {
+      document.getElementById('askInput').value = text;
+      runRequest(new Event('submit'));
+    }
+
+    async function probeModels(url) {
+      state.baseUrl = (url || state.baseUrl).trim();
+      const dot = document.getElementById('aiDot');
+      const label = document.getElementById('aiStatus');
+      label.textContent = 'Checking local AI...';
+      try {
+        const res = await fetch('/api/manager/models?base_url=' + encodeURIComponent(state.baseUrl));
+        const data = await res.json();
+        state.llmOnline = Boolean(data.online);
+        if (data.online) {
+          if (Array.isArray(data.models) && data.models.length) state.models = data.models;
+          dot.style.background = 'var(--ok)';
+          label.textContent = `Local AI Connected (${data.models.length} models)`;
+        } else {
+          dot.style.background = 'var(--warn)';
+          label.textContent = 'Built-in Offline Mode (Ready)';
+        }
+      } catch {
+        state.llmOnline = false;
+        dot.style.background = 'var(--warn)';
+        label.textContent = 'Built-in Offline Mode (Ready)';
+      }
+      renderHelpers();
+    }
+
+    function renderHelpers() {
+      const grid = document.getElementById('helpersGrid');
+      const choices = Array.from(new Set([...state.models, 'offline-engine']));
+      grid.innerHTML = state.helpers.map((h, i) => `
+        <div class="mini" style="display:flex;flex-direction:column;gap:8px">
+          <div>
+            <strong>${esc(h.name)}</strong>
+            <div style="font-size:0.78rem;color:var(--muted)">${esc(h.field)}</div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <span style="font-size:0.78rem;color:var(--muted)">Model:</span>
+            <select onchange="saveHelperModel(${i}, this.value)">
+              ${Array.from(new Set([h.model, ...choices])).map(m =>
+                `<option value="${esc(m)}" ${h.model === m ? 'selected' : ''}>${m === 'offline-engine' ? 'Built-in Offline' : esc(m)}</option>`
+              ).join('')}
+            </select>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function saveHelperModel(idx, model) {
+      const helper = { ...state.helpers[idx], model, base_url: state.baseUrl };
+      state.helpers[idx] = helper;
+      try {
+        const res = await fetch('/api/manager/helpers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(helper)
+        });
+        const data = await res.json();
+        if (Array.isArray(data.helpers)) state.helpers = data.helpers;
+      } catch {}
+    }
+
+    async function addHelper(e) {
+      e.preventDefault();
+      const input = document.getElementById('newHelperName');
+      const name = input.value.trim();
+      if (!name) return;
+      const helper = {
+        id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'custom',
+        name,
+        field: name,
+        model: state.llmOnline ? state.models[0] : 'offline-engine',
+        base_url: state.baseUrl
+      };
+      input.value = '';
+      try {
+        const res = await fetch('/api/manager/helpers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(helper)
+        });
+        const data = await res.json();
+        if (Array.isArray(data.helpers)) state.helpers = data.helpers;
+      } catch {
+        state.helpers.push(helper);
+      }
+      renderHelpers();
+    }
+
+    async function runRequest(e) {
+      e.preventDefault();
+      const prompt = document.getElementById('askInput').value.trim();
+      if (!prompt) return;
+      const btn = document.getElementById('sendBtn');
+      btn.textContent = 'Working...';
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/manager/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            prompt,
+            specialist: state.mode,
+            model: state.llmOnline ? null : 'offline-engine',
+            base_url: state.baseUrl
+          })
+        });
+        const data = await res.json();
+        state.result = data;
+        state.checked = {};
+        const bar = document.getElementById('journeyBar');
+        bar.classList.remove('hidden');
+        document.getElementById('journeyWho').textContent =
+          'Master Manager → ' + data.routed_to.map(x => x === 'arduino' ? 'Arduino Helper' : x === 'coding' ? 'Code Helper' : x).join(' + ');
+        document.getElementById('journeyText').textContent = data.summary.replace(/\*\*/g, '');
+        document.getElementById('journeyEngine').textContent =
+          data.engine === 'live_llm'
+            ? `Live Local AI · ${data.model} (${data.latency_ms}ms)`
+            : 'Built-in Offline Engine · Instant';
+        renderResult();
+      } catch (err) {
+        document.getElementById('resultBody').innerHTML = `<div class="mini">Could not reach the studio server: ${esc(err)}</div>`;
+      } finally {
+        btn.textContent = 'Build It';
+        btn.disabled = false;
+      }
+    }
+
+    function renderArduinoSvg(a) {
+      if (a.preset === 'distance') {
+        const open = state.simDist < 20;
+        const rot = open ? -70 : 0;
+        return `
+          <div class="sim-bar">
+            <label>Move object closer: <strong>${state.simDist} cm</strong>
+              <input type="range" min="5" max="55" value="${state.simDist}" oninput="state.simDist=Number(this.value);renderResult()" />
+            </label>
+            <strong style="color:${open ? 'var(--ok)' : 'var(--muted)'}">${open ? 'Gate Open (90°)' : 'Gate Closed (0°)'}</strong>
+          </div>
+          <svg viewBox="0 0 600 216" style="width:100%;height:auto;border:1px solid var(--border);border-radius:14px;background:var(--soft)">
+            <rect x="24" y="26" width="174" height="162" rx="14" fill="var(--card)" stroke="var(--primary)" stroke-width="1.8"/>
+            <text x="42" y="56" font-size="14" font-weight="700" fill="var(--fg)">Arduino Uno</text>
+            <text x="156" y="92" font-size="12" fill="var(--muted)">5V</text>
+            <text x="148" y="114" font-size="12" fill="var(--muted)">GND</text>
+            <text x="156" y="136" font-size="12" fill="var(--muted)">D9</text>
+            <text x="150" y="156" font-size="12" fill="var(--muted)">D10</text>
+            <text x="156" y="176" font-size="12" fill="var(--muted)">D6</text>
+            <path d="M 198 88 L 368 60" stroke="#dc2626" stroke-width="2.2" fill="none"/>
+            <path d="M 198 110 L 368 80" stroke="#52525b" stroke-width="2.2" fill="none"/>
+            <path d="M 198 132 L 368 98" stroke="#2563eb" stroke-width="2.2" fill="none"/>
+            <path d="M 198 152 L 368 114" stroke="#0d9488" stroke-width="2.2" fill="none"/>
+            <path d="M 198 172 L 368 166" stroke="#d97706" stroke-width="2.2" fill="none"/>
+            <rect x="368" y="34" width="206" height="90" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.5"/>
+            <text x="384" y="58" font-size="13" font-weight="700" fill="var(--fg)">Distance Sensor</text>
+            <text x="384" y="78" font-size="12" fill="var(--muted)">HC-SR04 (D9 / D10)</text>
+            <text x="384" y="106" font-size="13" font-weight="700" fill="var(--primary)">Distance: ${state.simDist} cm</text>
+            <rect x="368" y="136" width="206" height="60" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.5"/>
+            <text x="384" y="160" font-size="13" font-weight="700" fill="var(--fg)">Servo Motor Gate</text>
+            <text x="384" y="180" font-size="12" fill="var(--muted)">${open ? 'Open (90°)' : 'Closed (< 20 cm)'}</text>
+            <g transform="translate(534,166) rotate(${rot})">
+              <line x1="0" y1="0" x2="28" y2="0" stroke="var(--primary)" stroke-width="4.5" stroke-linecap="round"/>
+              <circle cx="0" cy="0" r="5" fill="var(--fg)"/>
+            </g>
+          </svg>
+        `;
+      }
+      const hot = state.simTemp >= 35;
+      return `
+        <div class="sim-bar">
+          <label>Test Temperature: <strong>${state.simTemp}°C</strong>
+            <input type="range" min="18" max="50" value="${state.simTemp}" oninput="state.simTemp=Number(this.value);renderResult()" />
+          </label>
+          <strong style="color:${hot ? 'var(--danger)' : 'var(--ok)'}">${hot ? 'Alarm LED ON (Too Hot!)' : 'All Good · LED Off'}</strong>
+        </div>
+        <svg viewBox="0 0 600 216" style="width:100%;height:auto;border:1px solid var(--border);border-radius:14px;background:var(--soft)">
+          <rect x="24" y="26" width="174" height="162" rx="14" fill="var(--card)" stroke="var(--primary)" stroke-width="1.8"/>
+          <text x="42" y="56" font-size="14" font-weight="700" fill="var(--fg)">Arduino Uno</text>
+          <text x="156" y="94" font-size="12" fill="var(--muted)">5V</text>
+          <text x="148" y="118" font-size="12" fill="var(--muted)">GND</text>
+          <text x="156" y="142" font-size="12" fill="var(--muted)">D2</text>
+          <text x="150" y="168" font-size="12" fill="var(--muted)">D13</text>
+          <path d="M 198 90 L 368 60" stroke="#dc2626" stroke-width="2.2" fill="none"/>
+          <path d="M 198 114 L 368 82" stroke="#52525b" stroke-width="2.2" fill="none"/>
+          <path d="M 198 138 L 368 102" stroke="#2563eb" stroke-width="2.2" fill="none"/>
+          <path d="M 198 164 L 266 164" stroke="#d97706" stroke-width="2.2" fill="none"/>
+          <rect x="266" y="151" width="60" height="26" rx="6" fill="var(--card)" stroke="var(--border)" stroke-width="1.4"/>
+          <text x="296" y="168" text-anchor="middle" font-size="12" font-weight="600" fill="var(--fg)">220Ω</text>
+          <path d="M 326 164 L 368 164" stroke="#d97706" stroke-width="2.2" fill="none"/>
+          <rect x="368" y="34" width="206" height="84" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.5"/>
+          <text x="384" y="58" font-size="13" font-weight="700" fill="var(--fg)">Temp Sensor (DHT22)</text>
+          <text x="384" y="78" font-size="12" fill="var(--muted)">Connected to Pin D2</text>
+          <text x="384" y="104" font-size="13" font-weight="700" fill="var(--primary)">Reading: ${state.simTemp.toFixed(1)} °C</text>
+          <rect x="368" y="132" width="206" height="62" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.5"/>
+          <text x="384" y="157" font-size="13" font-weight="700" fill="var(--fg)">Warning Red LED</text>
+          <text x="384" y="177" font-size="12" fill="var(--muted)">Turns on at 35°C</text>
+          <circle cx="536" cy="163" r="14" fill="${hot ? '#ef4444' : '#71717a'}" fill-opacity="${hot ? '0.92' : '0.22'}" stroke="${hot ? '#dc2626' : 'var(--border)'}" stroke-width="2"/>
+        </svg>
+      `;
+    }
+
+    function renderResult() {
+      const body = document.getElementById('resultBody');
+      const copyBtn = document.getElementById('copyBtn');
+      const dlBtn = document.getElementById('dlBtn');
+
+      if (!state.result) {
+        copyBtn.classList.add('hidden');
+        dlBtn.classList.add('hidden');
+        body.innerHTML = `<div style="color:var(--muted);font-size:0.9rem">Pick one of the starter ideas above or type your own request to see an interactive preview, wiring checklist, and ready-to-use code.</div>`;
+        return;
+      }
+
+      const { arduino, coding, custom } = state.result;
+      copyBtn.classList.remove('hidden');
+      dlBtn.classList.toggle('hidden', !arduino);
+
+      if (state.view === 'visual') {
+        let html = '';
+        if (arduino) {
+          html += `
+            <div style="display:flex;flex-direction:column;gap:12px">
+              <strong style="font-size:1rem">${esc(arduino.title)}</strong>
+              ${renderArduinoSvg(arduino)}
+              <div class="grid-3">
+                ${arduino.checks.map(c => `
+                  <div class="mini">
+                    <strong style="color:${c.status === 'pass' ? 'var(--ok)' : 'var(--warn)'}">${c.status === 'pass' ? '✓' : '!'} ${esc(c.rule)}</strong>
+                    <div style="color:var(--muted);margin-top:2px">${esc(c.detail)}</div>
+                  </div>`).join('')}
+              </div>
+            </div>`;
+        }
+        if (coding) {
+          html += `
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <strong style="font-size:1rem">Code Helper · ${coding.stats.files_indexed} files checked</strong>
+              ${coding.answer ? `<div class="mini">${esc(coding.answer)}</div>` : ''}
+              ${coding.hits.slice(0, 4).map(h => `
+                <div class="mini" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                  <span style="font-family:var(--mono)">${esc(h.path)}</span>
+                  <span style="color:var(--primary);font-weight:600">${esc((h.matched_symbols || []).join(', ') || h.language)}</span>
+                </div>`).join('')}
+            </div>`;
+        }
+        if (Array.isArray(custom) && custom.length) {
+          html += custom.map(c => `<div class="mini"><strong>${esc(c.name)}:</strong> ${esc(c.answer)}</div>`).join('');
+        }
+        body.innerHTML = html;
+      } else if (state.view === 'steps') {
+        let html = '';
+        if (arduino) {
+          html += `
+            <div class="grid-2">
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <strong>Parts You Need</strong>
+                ${arduino.components.map(p => `<div class="mini"><strong>${p.qty}x ${esc(p.name)}</strong><div style="color:var(--muted)">${esc(p.spec)}</div></div>`).join('')}
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <strong>Step-by-Step Wiring (Tick as you wire)</strong>
+                ${arduino.wires.map((w, i) => `
+                  <label class="check-item" onclick="state.checked[${i}]=!state.checked[${i}];renderResult()">
+                    <input type="checkbox" ${state.checked[i] ? 'checked' : ''} />
+                    <span style="${state.checked[i] ? 'text-decoration:line-through;color:var(--muted)' : ''}">
+                      <strong>Step ${i + 1}:</strong> Connect <strong>${esc(w.from)}</strong> → <strong>${esc(w.to)}</strong> (${esc(w.color)})
+                    </span>
+                  </label>`).join('')}
+              </div>
+            </div>`;
+        }
+        if (coding) {
+          html += `<div style="display:flex;flex-direction:column;gap:8px"><strong>Code Safety Review</strong><pre>${esc(coding.review_markdown)}</pre></div>`;
+        }
+        body.innerHTML = html;
+      } else {
+        let html = '';
+        if (arduino) {
+          html += `<div style="display:flex;flex-direction:column;gap:8px"><strong>Arduino Code (.ino)</strong><pre>${esc(arduino.sketch)}</pre></div>`;
+        }
+        if (coding) {
+          html += `<div style="display:flex;flex-direction:column;gap:8px"><strong>Project Map</strong><pre>${esc(coding.repo_map)}</pre></div>`;
+        }
+        body.innerHTML = html;
+      }
+    }
+
+    function copyCode() {
+      const txt = state.result?.arduino?.sketch || state.result?.coding?.repo_map || '';
+      if (txt && navigator.clipboard) {
+        navigator.clipboard.writeText(txt);
+        const btn = document.getElementById('copyBtn');
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = 'Copy Code'; }, 1200);
+      }
+    }
+
+    function downloadIno() {
+      const sketch = state.result?.arduino?.sketch;
+      if (!sketch) return;
+      const blob = new Blob([sketch], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (state.result.arduino.preset || 'nanoai_sketch') + '.ino';
+      a.click();
+    }
+
+    async function boot() {
+      try {
+        const res = await fetch('/api/health');
+        const data = await res.json();
+        document.getElementById('workspaceLabel').textContent = 'Workspace: ' + data.workspace.split('/').pop();
+        if (data.llm_base_url) {
+          state.baseUrl = data.llm_base_url;
+          document.getElementById('baseUrlInput').value = data.llm_base_url;
+        }
+      } catch {}
+      try {
+        const hRes = await fetch('/api/manager/helpers');
+        const hData = await hRes.json();
+        if (Array.isArray(hData.helpers)) state.helpers = hData.helpers;
+      } catch {}
+      await probeModels(state.baseUrl);
+      runIdea('Make an Arduino Uno temperature alarm with DHT22 sensor and red LED');
+    }
+    boot();
   </script>
 </body>
 </html>

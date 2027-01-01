@@ -30,16 +30,7 @@ jobs:
             -e packages/nanoai-review \
             -e packages/nanoai-studio \
             -e packages/nanoai-bench \
-            pytest ruff mypy
+            pytest httpx ruff mypy
 
-      - name: Lint with ruff
-        run: uv run ruff check .
-
-      - name: Format check with ruff
-        run: uv run ruff format --check .
-
-      - name: Type-check with mypy
-        run: uv run mypy packages/nanoai-core/src packages/nanoai-index/src packages/nanoai-coder/src packages/nanoai-review/src packages/nanoai-studio/src packages/nanoai-bench/src
-
-      - name: Run unit tests
-        run: uv run pytest -v
+      - name: Run full automated verification suite
+        run: bash scripts/test_all.sh
