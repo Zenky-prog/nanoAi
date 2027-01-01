@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from nanoai_core.tools import ToolRegistry
+from nanoai_index.diagram import DiagramDirection, generate_block_diagram
 from nanoai_index.indexer import CodebaseIndex
 
 
@@ -15,6 +16,20 @@ def register_index_tools(registry: ToolRegistry, workspace_dir: Path) -> ToolReg
         """Build a compact multi-language Repo Map of files and symbols in the workspace."""
         idx = CodebaseIndex.build(root)
         return idx.repo_map(max_files=max_files, max_symbols_per_file=max_symbols_per_file)
+
+    def get_block_diagram(
+        format: str = "mermaid",
+        direction: DiagramDirection = "LR",
+        max_blocks: int = 20,
+    ) -> str:
+        """Generate an architecture block diagram (mermaid, ascii, or markdown) for the app."""
+        idx = CodebaseIndex.build(root)
+        diagram = generate_block_diagram(idx, max_blocks=max_blocks)
+        if format == "ascii":
+            return diagram.to_ascii()
+        if format == "markdown":
+            return diagram.to_markdown(direction=direction)
+        return diagram.to_mermaid(direction=direction)
 
     def find_symbol(
         query: str,
@@ -40,6 +55,7 @@ def register_index_tools(registry: ToolRegistry, workspace_dir: Path) -> ToolReg
         return idx.dependency_graph()
 
     registry.register(get_repo_map)
+    registry.register(get_block_diagram)
     registry.register(find_symbol)
     registry.register(search_repo)
     registry.register(get_dependencies)

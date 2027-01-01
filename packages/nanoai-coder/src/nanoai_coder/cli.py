@@ -17,7 +17,7 @@ from nanoai_core import (
     TokenUsage,
     ToolCall,
 )
-from nanoai_index import CodebaseIndex
+from nanoai_index import CodebaseIndex, generate_block_diagram
 
 
 def _print_step(step: AgentStep) -> None:
@@ -208,6 +208,29 @@ def _cmd_studio(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_diagram(args: argparse.Namespace) -> int:
+    root = Path(args.path).resolve()
+    idx = CodebaseIndex.build(root)
+    diagram = generate_block_diagram(idx, max_blocks=args.max_blocks)
+    if args.format == "ascii":
+        output = diagram.to_ascii()
+    elif args.format == "json":
+        output = diagram.model_dump_json(indent=2)
+    elif args.format == "markdown":
+        output = diagram.to_markdown(direction=args.direction)
+    else:
+        output = diagram.to_mermaid(direction=args.direction)
+
+    if args.output:
+        out_path = Path(args.output)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(output + "\n", encoding="utf-8")
+        print(f"Wrote block diagram ({args.format}) to {out_path}")
+    else:
+        print(output)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="nanoai",
@@ -232,6 +255,27 @@ def build_parser() -> argparse.ArgumentParser:
     p_idx.add_argument("--top-k", type=int, default=8, help="Number of search hits")
     p_idx.add_argument("--max-files", type=int, default=60, help="Max files in Repo Map")
     p_idx.set_defaults(handler=_cmd_index)
+
+    p_diag = sub.add_parser(
+        "diagram",
+        help="Generate an architecture block diagram for any application",
+    )
+    p_diag.add_argument("path", nargs="?", default=".", help="Application repository path")
+    p_diag.add_argument(
+        "--format",
+        choices=("mermaid", "ascii", "markdown", "json"),
+        default="mermaid",
+        help="Output diagram format",
+    )
+    p_diag.add_argument(
+        "--direction",
+        choices=("LR", "TD"),
+        default="LR",
+        help="Mermaid flowchart direction",
+    )
+    p_diag.add_argument("--max-blocks", type=int, default=20, help="Maximum architecture blocks")
+    p_diag.add_argument("--output", default=None, help="Optional file path to save the diagram")
+    p_diag.set_defaults(handler=_cmd_diagram)
 
     p_ask = sub.add_parser("ask", help="Ask a read-only question about the codebase")
     p_ask.add_argument("question", help="Codebase question")

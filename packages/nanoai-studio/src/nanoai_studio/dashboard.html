@@ -266,6 +266,9 @@
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button class="status-btn" onclick="toggleDiagram()">
+          <span>Block Diagram</span>
+        </button>
         <button class="status-btn" onclick="toggleHistory()">
           <span id="historyCount">History (0)</span>
         </button>
@@ -275,6 +278,22 @@
         </button>
       </div>
     </header>
+
+    <!-- Collapsible Application Block Diagram Panel -->
+    <section id="diagramPanel" class="card hidden" style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div>
+          <strong style="font-size:0.95rem">Application Block Diagram</strong>
+          <div style="font-size:0.8rem;color:var(--muted)">Auto-generated module &amp; dependency map for this repository.</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn-soft" onclick="showDiagram('ascii')">ASCII</button>
+          <button class="btn-soft" onclick="showDiagram('mermaid')">Mermaid</button>
+          <button class="btn-soft" onclick="toggleDiagram()">Close</button>
+        </div>
+      </div>
+      <pre id="diagramOut" style="margin:0;padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);overflow:auto;max-height:360px;font-size:0.8rem">Loading block diagram...</pre>
+    </section>
 
     <!-- Collapsible Saved History Panel -->
     <section id="historyPanel" class="card hidden" style="display:flex;flex-direction:column;gap:12px">
@@ -376,6 +395,7 @@
         { id: 'coding', name: 'Coding Nano-AI', field: 'Software Engineering', model: 'qwen2.5-coder:7b' }
       ],
       history: [],
+      diagram: null,
       checked: {},
       result: null
     };
@@ -384,13 +404,31 @@
       return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
+    async function toggleDiagram() {
+      document.getElementById('historyPanel').classList.add('hidden');
+      document.getElementById('settingsPanel').classList.add('hidden');
+      const panel = document.getElementById('diagramPanel');
+      panel.classList.toggle('hidden');
+      if (!panel.classList.contains('hidden') && !state.diagram) {
+        const res = await fetch('/api/diagram');
+        state.diagram = await res.json();
+        showDiagram('ascii');
+      }
+    }
+
+    function showDiagram(mode) {
+      document.getElementById('diagramOut').textContent = (state.diagram && state.diagram[mode]) || '';
+    }
+
     function toggleSettings() {
+      document.getElementById('diagramPanel').classList.add('hidden');
       document.getElementById('historyPanel').classList.add('hidden');
       document.getElementById('settingsPanel').classList.toggle('hidden');
       renderHelpers();
     }
 
     function toggleHistory() {
+      document.getElementById('diagramPanel').classList.add('hidden');
       document.getElementById('settingsPanel').classList.add('hidden');
       document.getElementById('historyPanel').classList.toggle('hidden');
       loadHistory();

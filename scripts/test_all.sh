@@ -51,6 +51,7 @@ echo "=== [4/6] CLI Offline Smoke Tests ==="
 nanoai demo >/dev/null
 nanoai index . --search "Agent" >/dev/null
 nanoai index . --symbol "CodebaseIndex" >/dev/null
+nanoai diagram . --format ascii >/dev/null
 nanoai review >/dev/null
 nanoai bench --offline >/dev/null
 echo "CLI smoke tests passed."
@@ -80,6 +81,7 @@ with tempfile.TemporaryDirectory() as tmpdir:
         "/",
         "/api/health",
         "/api/index",
+        "/api/diagram",
         "/api/search?q=Agent",
         "/api/symbols?q=Agent",
         "/api/review",

@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from nanoai_core import LLMConfig, read_trace
-from nanoai_index import CodebaseIndex
+from nanoai_index import CodebaseIndex, DiagramDirection, generate_block_diagram
 from nanoai_review import review_workspace
 from nanoai_studio.arduino import (
     BOARD_CATALOG,
@@ -106,6 +106,16 @@ def create_app(
     def get_index(max_files: int = 80) -> dict[str, Any]:
         idx = CodebaseIndex.build(root)
         return {"stats": idx.stats(), "repo_map": idx.repo_map(max_files=max_files)}
+
+    @app.get("/api/diagram")
+    def get_diagram(direction: DiagramDirection = "LR", max_blocks: int = 20) -> dict[str, Any]:
+        idx = CodebaseIndex.build(root)
+        diagram = generate_block_diagram(idx, max_blocks=max_blocks)
+        return {
+            "diagram": diagram.model_dump(),
+            "mermaid": diagram.to_mermaid(direction=direction),
+            "ascii": diagram.to_ascii(),
+        }
 
     @app.get("/api/search")
     def search_codebase(q: str, top_k: int = 10) -> dict[str, Any]:

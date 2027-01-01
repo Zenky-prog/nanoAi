@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from nanoai_core import ToolCall, ToolRegistry, register_coding_tools
-from nanoai_index import CodebaseIndex, register_index_tools
+from nanoai_index import CodebaseIndex, generate_block_diagram, register_index_tools
 from nanoai_review import review_workspace
 
 MCP_PROTOCOL_VERSION = "2024-11-05"
@@ -94,7 +94,13 @@ class NanoAIMCPServer:
                             "name": "nanoAi Repository Map",
                             "description": "Compact multi-language symbol map of the workspace.",
                             "mimeType": "text/plain",
-                        }
+                        },
+                        {
+                            "uri": "nanoai://block-diagram",
+                            "name": "nanoAi Application Block Diagram",
+                            "description": "Mermaid architecture block diagram of the workspace.",
+                            "mimeType": "text/plain",
+                        },
                     ]
                 },
             }
@@ -108,6 +114,17 @@ class NanoAIMCPServer:
                     "id": req_id,
                     "result": {
                         "contents": [{"uri": uri, "mimeType": "text/plain", "text": repo_map}]
+                    },
+                }
+            if uri == "nanoai://block-diagram":
+                diagram_text = generate_block_diagram(
+                    CodebaseIndex.build(self.workspace_dir)
+                ).to_mermaid()
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "result": {
+                        "contents": [{"uri": uri, "mimeType": "text/plain", "text": diagram_text}]
                     },
                 }
             return {

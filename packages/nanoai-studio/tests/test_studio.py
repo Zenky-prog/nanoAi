@@ -60,6 +60,17 @@ def test_mcp_server_initialize_tools_and_resources(tmp_path: Path) -> None:
     assert res_resp is not None
     assert "multiply" in res_resp["result"]["contents"][0]["text"]
 
+    diag_resp = server.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "resources/read",
+            "params": {"uri": "nanoai://block-diagram"},
+        }
+    )
+    assert diag_resp is not None
+    assert "flowchart LR" in diag_resp["result"]["contents"][0]["text"]
+
 
 def test_studio_fastapi_app_routes_and_offline_fallback(tmp_path: Path) -> None:
     (tmp_path / "greeter.py").write_text("def say_hello() -> str:\n    return 'hi'\n")
@@ -69,6 +80,7 @@ def test_studio_fastapi_app_routes_and_offline_fallback(tmp_path: Path) -> None:
         "/",
         "/api/health",
         "/api/index",
+        "/api/diagram",
         "/api/search",
         "/api/symbols",
         "/api/review",
